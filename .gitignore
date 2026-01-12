@@ -1,0 +1,56 @@
+# ------------ Python ------------
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+*.pkl
+
+# Virtual Environments
+.venv/
+venv/
+env/
+
+# Build & Distribution
+build/
+dist/
+*.egg-info/
+
+# Byte-compiled / compiled files
+*.so
+
+# ------------ IDEs ------------
+# VSCode
+.vscode/
+# PyCharm
+.idea/
+
+# ------------ OS Files ------------
+.DS_Store
+Thumbs.db
+
+# ------------ Environment / Secrets ------------
+.env
+.env.*
+*.pem
+*.key
+
+# ------------ Logs ------------
+logs/
+*.log
+
+# ------------ Cache ------------
+.cache/
+.mypy_cache/
+pytest_cache/
+coverage.xml
+.coverage
+
+# ------------ Alembic ------------
+alembic/versions/*.pyc
+alembic/versions/__pycache__/
+
+# ------------ FastAPI / Uvicorn ------------
+*.sqlite3
+
+# ------------ Docker ------------
+*.pid
