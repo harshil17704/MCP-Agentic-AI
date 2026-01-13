@@ -35,3 +35,4 @@ class ToolRegistry:
         Returns:
             Dict[str, BaseTool]: A dictionary of tool names and their instances.
         """
+        return list(cls._tools.keys())
