@@ -1,6 +1,6 @@
 from sqlmodel import Session
-from app.database.engine_selector import get_engine
-from app.database import base as db_base
+from backend.app.database.engine_selector import get_engine
+from backend.app.database import base as db_base
 
 # Session Dependency
 def get_session():
