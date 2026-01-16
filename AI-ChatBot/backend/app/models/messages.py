@@ -1,8 +1,7 @@
 from sqlmodel import SQLModel, Field, Relationship
 from typing import Optional, TYPE_CHECKING
 from datetime import datetime, timezone
-import uuid
-from sqlalchemy.dialects.postgresql import UUID
+from uuid import UUID, uuid4
 
 if TYPE_CHECKING:
     from .conversation import Conversation
@@ -17,12 +16,12 @@ class MessageRole(str, Enum):
 class Message(SQLModel, table = True):
     __tablename__ = "messages"
 
-    id : int = Field(UUID(as_uuid = True), primary_key = True, default_factory = uuid.uuid4)
+    id : UUID = Field(default_factory = uuid4, primary_key = True)
     role : MessageRole
     content : str
 
-    conversation_id : int = Field(foreign_key = "conversation.id", ondelete = "CASCADE")
-    user_id : int = Field(foreign_key = "user.id", ondelete = "CASCADE")
+    conversation_id : UUID = Field(foreign_key = "conversation.id", ondelete = "CASCADE")
+    user_id : UUID = Field(foreign_key = "user.id", ondelete = "CASCADE")
     created_at : datetime = Field(default_factory =lambda: datetime.now(timezone.utc))
     updated_at : datetime = Field(default_factory = lambda: datetime.now(timezone.utc))
 
