@@ -1,8 +1,7 @@
 from sqlmodel import SQLModel, Field, Relationship
 from typing import Optional, TYPE_CHECKING
 from datetime import datetime, timezone
-import uuid
-from sqlalchemy.dialects.postgresql import UUID
+from uuid import UUID, uuid4
 
 if TYPE_CHECKING:
     from .conversation import Conversation
@@ -11,7 +10,7 @@ if TYPE_CHECKING:
 class User(SQLModel, table = True):
     __tablename__ = "user"
 
-    id : int = Field(UUID(as_uuid = True), primary_key = True, default_factory = uuid.uuid4)
+    id : UUID = Field(default_factory = uuid4, primary_key = True)
     username : str = Field(index = True, unique = True)
     email : str = Field(index = True, unique = True)
     password : str

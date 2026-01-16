@@ -1,11 +1,18 @@
-from sqlmodel import SQLModel
+from sqlmodel import SQLModel, Field
+from backend.app.models.messages import MessageRole
 
-class MessageCreate(SQLModel):
+class UserMessageCreate(SQLModel):
+    role: MessageRole = Field(default=MessageRole.USER)
     content: str
 
-class MessageUpdate(SQLModel):
+class AssistantMessageCreate(SQLModel):
+    role: MessageRole = Field(default=MessageRole.ASSISTANT)
     content: str
 
-class WebSocketMessage(SQLModel):
-    type: str
+class UserMessageUpdate(SQLModel):
+    role: MessageRole = Field(default=MessageRole.USER)
+    content: str
+0
+class AssistantMessageUpdate(SQLModel):
+    role: MessageRole = Field(default=MessageRole.ASSISTANT)
     content: str
