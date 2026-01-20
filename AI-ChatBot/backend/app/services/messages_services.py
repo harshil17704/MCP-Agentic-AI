@@ -29,19 +29,24 @@ class MessageServices(BaseService):
         """
         message = self.message_queries.create_message(data, id, user.id)
 
-        # CONFIGURE ASSISTANT RESPONSE
-        assistant_reply = f"You said: {data.content}"
 
+        return self.ok(message = "Message Sent Successfully", data = message)
+
+    def save_assistant_message(self, conversation_id : UUID, content : str, user_id : UUID):
+        """This is the function for creating and saving assistant response.
+
+        Args:
+            conversation_id (UUID): Conversation ID
+            content (str): AI Assistant Reponse
+            user_id (UUID): User ID
+        """
         assistant_data = AssistantMessageCreate(
             role=MessageRole.ASSISTANT,
-            content=assistant_reply
+            content=content
         )
-        assistant_message = self.message_queries.create_message(assistant_data, id, user.id)
-        final_message = {
-            "User": message,
-            "Assistant": assistant_message
-        }
-        return self.ok(message = "Message Sent Successfully", data = final_message)
+        return self.message_queries.create_message(
+            assistant_data, conversation_id, user_id
+        )
 
     def get_messages(self, conversation_id : UUID, user_id : UUID):
         """This is the function for getting chat history of user-assistant chat.

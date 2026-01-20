@@ -54,6 +54,9 @@ class AuthMiddleware:
         if scope["type"] != "http":
             return await self.app(scope, receive, send)
 
+        if scope["method"] == "OPTIONS":
+            return await self.app(scope, receive, send)
+
         request = Request(scope, receive=receive)
         path = request.url.path
 
