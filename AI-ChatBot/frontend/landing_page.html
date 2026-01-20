@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Your Personal AI Chatbot</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-white overflow-y-auto">
+    <!-- Animated Background -->
+    <div class="fixed inset-0 -z-10">
+        <div class="absolute inset-0 bg-gradient-to-br from-blue-50 via-indigo-50 to-purple-50"></div>
+
+        <!-- Animated Blob 1 -->
+        <div class="absolute top-0 -left-40 w-80 h-80 bg-gradient-to-r from-blue-400 to-indigo-400 rounded-full mix-blend-multiply filter blur-3xl opacity-30 animate-blob"></div>
+
+        <!-- Animated Blob 2 -->
+        <div class="absolute top-40 -right-40 w-80 h-80 bg-gradient-to-r from-indigo-400 to-purple-400 rounded-full mix-blend-multiply filter blur-3xl opacity-30 animate-blob animation-delay-2000"></div>
+
+        <!-- Animated Blob 3 -->
+        <div class="absolute -bottom-8 left-20 w-80 h-80 bg-gradient-to-r from-purple-400 to-blue-400 rounded-full mix-blend-multiply filter blur-3xl opacity-30 animate-blob animation-delay-4000"></div>
+    </div>
+
+    <!-- Navigation -->
+    <nav class="relative z-10 px-6 py-4 flex items-center justify-between">
+        <div class="flex items-center gap-3">
+            <div class="w-10 h-10 bg-gradient-to-br from-blue-500 to-indigo-600 rounded-lg flex items-center justify-center text-white font-bold text-lg shadow-lg">
+                ⚡
+            </div>
+            <span class="text-2xl font-bold bg-gradient-to-r from-blue-600 to-indigo-600 bg-clip-text text-transparent">ChatMind</span>
+        </div>
+        <button class="px-6 py-2 text-blue-600 font-semibold hover:bg-blue-100 rounded-full transition">Sign In</button>
+    </nav>
+
+    <!-- Main Content -->
+    <div class="relative z-10 min-h-screen flex items-center justify-center px-4 pt-20">
+        <div class="max-w-5xl mx-auto text-center">
+
+            <!-- Badge -->
+            <div class="inline-block mb-8 animate-float">
+                <div class="bg-white/80 backdrop-blur-sm border border-blue-200 rounded-full px-4 py-2 flex items-center gap-2 shadow-lg hover:shadow-xl transition">
+                    <div class="w-2 h-2 bg-green-500 rounded-full animate-pulse"></div>
+                    <span class="text-sm font-medium text-gray-700">AI-Powered Assistant</span>
+                </div>
+            </div>
+
+            <!-- Main Heading -->
+            <h1 class="text-6xl md:text-7xl lg:text-8xl font-bold mb-6 leading-tight animate-slideDown">
+                <span class="block text-gray-900">Your Personal</span>
+                <span class="block bg-gradient-to-r from-blue-600 via-indigo-600 to-purple-600 bg-clip-text text-transparent animate-gradient">AI Assistant</span>
+                <span class="block text-gray-900">That Understands You</span>
+            </h1>
+
+            <!-- Subheading -->
+            <p class="text-xl md:text-2xl text-gray-600 max-w-3xl mx-auto mb-12 animate-slideUp leading-relaxed">
+                Experience intelligent conversations powered by cutting-edge AI. Personalized, intuitive, and always ready to help.
+            </p>
+
+            <!-- CTA Buttons -->
+            <div class="flex flex-col sm:flex-row gap-4 justify-center mb-16 animate-slideUp animation-delay-200">
+                <button onclick="startJourney()" class="group relative px-8 py-4 md:px-10 md:py-5 rounded-full font-bold text-lg text-white overflow-hidden transition-all duration-300 hover:shadow-2xl hover:scale-105">
+                    <div class="absolute inset-0 bg-gradient-to-r from-blue-600 to-indigo-600 group-hover:from-blue-700 group-hover:to-indigo-700 transition"></div>
+                    <div class="relative flex items-center gap-2 justify-center">
+                        Start Chatting Now
+                        <svg class="w-5 h-5 group-hover:translate-x-1 transition" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5m0 0l-5 5m5-5H6"></path>
+                        </svg>
+                    </div>
+                </button>
+                <button class="group relative px-8 py-4 md:px-10 md:py-5 rounded-full font-bold text-lg text-blue-600 border-2 border-blue-600 hover:bg-blue-50 transition-all duration-300 hover:shadow-lg hover:scale-105">
+                    Watch Demo
+                </button>
+            </div>
+
+            <!-- Feature Cards -->
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-16 animate-slideUp animation-delay-400">
+                <!-- Card 1 -->
+                <div class="group relative bg-white/40 backdrop-blur-md border border-white/60 rounded-2xl p-8 hover:bg-white/60 hover:border-blue-200 transition-all duration-300 hover:shadow-xl hover:scale-105 cursor-pointer">
+                    <div class="absolute inset-0 bg-gradient-to-br from-blue-400/10 to-indigo-400/10 rounded-2xl opacity-0 group-hover:opacity-100 transition"></div>
+                    <div class="relative">
+                        <div class="text-4xl mb-4">🧠</div>
+                        <h3 class="text-lg font-bold text-gray-900 mb-2">Smart Learning</h3>
+                        <p class="text-gray-600">Learns your preferences and adapts to your communication style</p>
+                    </div>
+                </div>
+
+                <!-- Card 2 -->
+                <div class="group relative bg-white/40 backdrop-blur-md border border-white/60 rounded-2xl p-8 hover:bg-white/60 hover:border-indigo-200 transition-all duration-300 hover:shadow-xl hover:scale-105 cursor-pointer">
+                    <div class="absolute inset-0 bg-gradient-to-br from-indigo-400/10 to-purple-400/10 rounded-2xl opacity-0 group-hover:opacity-100 transition"></div>
+                    <div class="relative">
+                        <div class="text-4xl mb-4">⚡</div>
+                        <h3 class="text-lg font-bold text-gray-900 mb-2">Lightning Fast</h3>
+                        <p class="text-gray-600">Instant responses powered by advanced AI technology</p>
+                    </div>
+                </div>
+
+                <!-- Card 3 -->
+                <div class="group relative bg-white/40 backdrop-blur-md border border-white/60 rounded-2xl p-8 hover:bg-white/60 hover:border-purple-200 transition-all duration-300 hover:shadow-xl hover:scale-105 cursor-pointer">
+                    <div class="absolute inset-0 bg-gradient-to-br from-purple-400/10 to-blue-400/10 rounded-2xl opacity-0 group-hover:opacity-100 transition"></div>
+                    <div class="relative">
+                        <div class="text-4xl mb-4">🔒</div>
+                        <h3 class="text-lg font-bold text-gray-900 mb-2">Secure & Private</h3>
+                        <p class="text-gray-600">Your conversations are encrypted and completely private</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Floating Elements -->
+            <div class="relative h-40 mb-12">
+                <!-- Floating Card 1 -->
+                <div class="absolute left-1/2 top-0 -translate-x-1/2 animate-float animation-delay-1000">
+                    <div class="bg-white/80 backdrop-blur-md rounded-2xl p-4 shadow-xl border border-blue-200 max-w-xs hover:shadow-2xl transition">
+                        <div class="flex items-center gap-3">
+                            <div class="w-10 h-10 rounded-full bg-gradient-to-br from-blue-400 to-indigo-500"></div>
+                            <div class="text-left">
+                                <p class="text-sm font-semibold text-gray-900">Ask anything</p>
+                                <p class="text-xs text-gray-500">Get instant answers</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Floating Card 2 -->
+                <div class="absolute left-1/4 bottom-0 animate-float animation-delay-2000">
+                    <div class="bg-white/80 backdrop-blur-md rounded-2xl p-4 shadow-xl border border-indigo-200 hover:shadow-2xl transition">
+                        <div class="flex items-center gap-2">
+                            <span class="text-2xl">✨</span>
+                            <span class="text-sm font-semibold text-gray-900">Powered by AI</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Floating Card 3 -->
+                <div class="absolute right-1/4 top-8 animate-float animation-delay-3000">
+                    <div class="bg-white/80 backdrop-blur-md rounded-2xl p-4 shadow-xl border border-purple-200 hover:shadow-2xl transition">
+                        <div class="flex items-center gap-2">
+                            <span class="text-2xl">💡</span>
+                            <span class="text-sm font-semibold text-gray-900">Smart Ideas</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Stats
+            <div class="grid grid-cols-3 gap-6 max-w-2xl mx-auto animate-slideUp animation-delay-600">
+                <div class="text-center">
+                    <div class="text-3xl md:text-4xl font-bold bg-gradient-to-r from-blue-600 to-indigo-600 bg-clip-text text-transparent">10M+</div>
+                    <p class="text-gray-600 text-sm">Active Users</p>
+                </div>
+                <div class="text-center">
+                    <div class="text-3xl md:text-4xl font-bold bg-gradient-to-r from-indigo-600 to-purple-600 bg-clip-text text-transparent">99.9%</div>
+                    <p class="text-gray-600 text-sm">Uptime</p>
+                </div>
+                <div class="text-center">
+                    <div class="text-3xl md:text-4xl font-bold bg-gradient-to-r from-purple-600 to-blue-600 bg-clip-text text-transparent">24/7</div>
+                    <p class="text-gray-600 text-sm">Available</p>
+                </div>
+            </div> -->
+            <br><br>
+        </div>
+    </div>
+
+    <style>
+        @keyframes blob {
+            0%, 100% {
+                transform: translate(0, 0) scale(1);
+            }
+            33% {
+                transform: translate(30px, -50px) scale(1.1);
+            }
+            66% {
+                transform: translate(-20px, 20px) scale(0.9);
+            }
+        }
+
+        @keyframes float {
+            0%, 100% {
+                transform: translateY(0px);
+            }
+            50% {
+                transform: translateY(-20px);
+            }
+        }
+
+        @keyframes slideDown {
+            from {
+                opacity: 0;
+                transform: translateY(-30px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        @keyframes slideUp {
+            from {
+                opacity: 0;
+                transform: translateY(30px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        @keyframes gradient {
+            0%, 100% {
+                background-position: 0% 50%;
+            }
+            50% {
+                background-position: 100% 50%;
+            }
+        }
+
+        .animate-blob {
+            animation: blob 7s infinite;
+        }
+
+        .animate-float {
+            animation: float 3s ease-in-out infinite;
+        }
+
+        .animate-slideDown {
+            animation: slideDown 0.8s ease-out;
+        }
+
+        .animate-slideUp {
+            animation: slideUp 0.8s ease-out;
+            opacity: 0;
+            animation-fill-mode: forwards;
+        }
+
+        .animation-delay-200 {
+            animation-delay: 0.2s;
+        }
+
+        .animation-delay-400 {
+            animation-delay: 0.4s;
+        }
+
+        .animation-delay-600 {
+            animation-delay: 0.6s;
+        }
+
+        .animation-delay-1000 {
+            animation-delay: 1s;
+        }
+
+        .animation-delay-2000 {
+            animation-delay: 2s;
+        }
+
+        .animation-delay-3000 {
+            animation-delay: 3s;
+        }
+
+        .animate-gradient {
+            background-size: 200% 200%;
+            animation: gradient 3s ease infinite;
+        }
+    </style>
+
+    <script>
+        function startJourney() {
+            window.location.href="register_login.html";
+        }
+    </script>
+</body>
+</html>
