@@ -7,7 +7,7 @@ from backend.app.api.v1.auth_router import router as auth_router
 from backend.app.api.v1.conversation_router import router as conversation_router
 from backend.app.api.v1.messages_router import router as message_router
 from backend.app.api.v1.user_router import router as user_router
-
+from backend.app.api.v1.streaming_router import router as streaming_router
 
 from backend.app.core.middleware.auth_middleware import AuthMiddleware
 from backend.app.core.middleware.logger_middleware import LoggingMiddleware
@@ -23,7 +23,10 @@ app.add_exception_handler(AppException, app_exception_handler)
 # Add Middleware
 app.add_middleware(
         CORSMiddleware,
-        allow_origins=["*"],
+        allow_origins=[
+            "http://localhost:5500",
+            "http://127.0.0.1:5500"
+        ],
         allow_credentials=True,
         allow_methods=["*"],
         allow_headers=["*"],
@@ -37,7 +40,7 @@ app.include_router(auth_router)
 app.include_router(user_router)
 app.include_router(conversation_router)
 app.include_router(message_router)
-
+app.include_router(streaming_router)
 
 # Startup Events
 @app.on_event("startup")

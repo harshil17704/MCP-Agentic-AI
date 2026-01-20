@@ -28,8 +28,8 @@ def send_message(id: str, data : UserMessageCreate, user : User = Depends(get_cu
     return message_services.send_message(id, data, user)
 
 # Endpoint for getting chat history
-@router.get("/{conversation_id}/user/{user_id}")
-def get_chat(conversation_id : str, user_id : str, conversation : Conversation = Depends(get_current_conversation), user : User = Depends(get_current_user), session : Session = Depends(get_session)):
+@router.get("/{conversation_id}")
+def get_chat(conversation_id : str, conversation : Conversation = Depends(get_current_conversation), user : User = Depends(get_current_user), session : Session = Depends(get_session)):
     """This is the function for getting full user-assistant chat
 
     Args:
@@ -40,4 +40,4 @@ def get_chat(conversation_id : str, user_id : str, conversation : Conversation =
         session (Session, optional): Database Session. Defaults to Depends(get_session).
     """
     message_services = MessageServices(session)
-    return message_services.get_messages(conversation_id,user_id)
+    return message_services.get_messages(conversation_id, user.id)
