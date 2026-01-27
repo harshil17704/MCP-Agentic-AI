@@ -23,8 +23,8 @@ class MessageServices(BaseService):
         """This is the function for creating a new message.
 
         Args:
+            id: Conversation ID
             data (dict): Message Payload
-            conversation (_type_): Conversation Object
             user (Type[User]): User Object
         """
         message = self.message_queries.create_message(data, id, user.id)

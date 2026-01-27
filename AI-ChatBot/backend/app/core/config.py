@@ -18,16 +18,51 @@ class Settings:
     APP_NAME : str = os.getenv("APP_NAME")
     DEBUG : bool = os.getenv("DEBUG") == "True"
 
-    # Databse Congiguration
+    # Databse Configuration
 
     DB_TYPE : str = os.getenv("DB_TYPE")
     DATABASE_URL : str = os.getenv("DATABASE_URL")
+
+    # JWT Configuration
 
     JWT_SECRET_KEY : str = os.getenv("SECRET_KEY")
     JWT_ALGORITHM : str = os.getenv("ALGORITHM")
     JWT_ACCESS_TOKEN_EXPIRE_MINUTES : int = int(os.getenv("ACCESS_TOKEN_EXPIRE_MINUTES"))
 
+    # Public Paths - Paths that don't require JWT Authentication
+
     PUBLIC_PATH: List[str] = ["/login", "/register", "/auth/login", "/auth/register", "/docs", "/openapi.json"]
 
+    # ChromaDB Configurations
+    CHROMA_COLLECTION_NAME = "uploaded_documents"
+    CHROMA_PERSIST_DIR = "./chroma_data"
+
+    # File Validations
+    MAX_FILE_SIZE_MB = 7
+    MAX_FILES_PER_REQUEST = 10
+
+    ALLOWED_EXTENSIONS = {
+        # Documents
+        "pdf", "docx", "txt", "md",
+        # Images
+        "jpg", "jpeg", "png",
+        # Code
+        "js", "py", "json", "html", "css",
+        # Data
+        "csv", "xlsx"
+    }
+
+    # Local Storage of Uploaded Files
+    BASE_FILE_PATH = "uploads"
+
+    # Embeddings Provider
+    PROVIDER = os.getenv("EMBEDDING_PROVIDER", "fastembed")
+    EMBEDDING_MODEL = os.getenv("EMBEDDING_MODEL", "sentence-transformers/all-MiniLM-L6-v2")
+
+    # Gemini API Key
+    GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
+
+    # Ollama
+    # OLLAMA_BASE_URL = os.getenv("OLLAMA_BASE_URL", "http://localhost:11434")
 
 settings = Settings()

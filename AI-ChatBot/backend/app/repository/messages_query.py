@@ -33,7 +33,7 @@ class MessageQuery(BaseQuery):
         """This is the function for fetching the user-assisant chat.
 
         Args:
-            conversaiton_id (UUID): Conversation ID
+            conversation_id (UUID): Conversation ID
             user_id (UUID): User ID
         """
 
