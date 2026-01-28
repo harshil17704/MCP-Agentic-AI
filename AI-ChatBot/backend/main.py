@@ -8,14 +8,16 @@ from backend.app.api.v1.conversation_router import router as conversation_router
 from backend.app.api.v1.messages_router import router as message_router
 from backend.app.api.v1.user_router import router as user_router
 from backend.app.api.v1.streaming_router import router as streaming_router
+from backend.app.api.v1.file_router import router as file_router
+from backend.app.api.v1.retrieval_router import router as retrieval_router
 
 from backend.app.core.middleware.auth_middleware import AuthMiddleware
 from backend.app.core.middleware.logger_middleware import LoggingMiddleware
 from backend.app.core.middleware.error_handler import app_exception_handler
 from backend.app.core.exceptions import AppException
-from backend.app.core.config import Settings
+from backend.app.core.config import settings
 
-app = FastAPI(title = Settings.APP_NAME, debug = Settings.DEBUG)
+app = FastAPI(title = settings.APP_NAME, debug = settings.DEBUG)
 
 # Add Exception Handler
 app.add_exception_handler(AppException, app_exception_handler)
@@ -41,6 +43,8 @@ app.include_router(user_router)
 app.include_router(conversation_router)
 app.include_router(message_router)
 app.include_router(streaming_router)
+app.include_router(file_router)
+app.include_router(retrieval_router)
 
 # Startup Events
 @app.on_event("startup")
