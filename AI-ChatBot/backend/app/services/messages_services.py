@@ -1,12 +1,7 @@
 from backend.app.services.base_services import BaseService
 from backend.app.repository.messages_query import MessageQuery
-from backend.app.models.user import User
-from backend.app.models.conversation import Conversation
-from backend.app.models.messages import Message
+
 from uuid import UUID
-from typing import List, Type
-from backend.app.models.messages import MessageRole
-from backend.app.schemas.messages import AssistantMessageCreate
 
 class MessageServices(BaseService):
     """
@@ -19,34 +14,33 @@ class MessageServices(BaseService):
         self.session = session
         self.message_queries = MessageQuery(session)
 
-    def send_message(self, id : UUID, data, user : Type[User]):
+    def send_message(self, id : UUID, data, user_id : UUID):
         """This is the function for creating a new message.
 
         Args:
             id: Conversation ID
             data (dict): Message Payload
-            user (Type[User]): User Object
+            user_id (UUID): User ID
         """
-        message = self.message_queries.create_message(data, id, user.id)
-
+        message = self.message_queries.create_message(data, id, user_id)
 
         return self.ok(message = "Message Sent Successfully", data = message)
 
-    def save_assistant_message(self, conversation_id : UUID, content : str, user_id : UUID):
-        """This is the function for creating and saving assistant response.
+    # def save_assistant_message(self, conversation_id : UUID, content : str, user_id : UUID):
+    #     """This is the function for creating and saving assistant response.
 
-        Args:
-            conversation_id (UUID): Conversation ID
-            content (str): AI Assistant Reponse
-            user_id (UUID): User ID
-        """
-        assistant_data = AssistantMessageCreate(
-            role=MessageRole.ASSISTANT,
-            content=content
-        )
-        return self.message_queries.create_message(
-            assistant_data, conversation_id, user_id
-        )
+    #     Args:
+    #         conversation_id (UUID): Conversation ID
+    #         content (str): AI Assistant Reponse
+    #         user_id (UUID): User ID
+    #     """
+    #     assistant_data = MessageCreate(
+    #         role=MessageRole.ASSISTANT,
+    #         content=content
+    #     )
+    #     return self.message_queries.create_message(
+    #         assistant_data, conversation_id, user_id
+    #     )
 
     def get_messages(self, conversation_id : UUID, user_id : UUID):
         """This is the function for getting chat history of user-assistant chat.
@@ -57,3 +51,17 @@ class MessageServices(BaseService):
         """
         messages = self.message_queries.get_message(conversation_id, user_id)
         return self.ok(message = "Chat is Fetched Successfully", data = messages)
+
+    async def get_recent_messages(self, conversation_id: UUID, user_id : UUID, limit: int):
+        """This is the function for fetching last N messages for STM
+
+        Args:
+            conversation_id (UUID): Conversation ID
+            user_id (UUID): User ID
+            limit (int): Limit
+        """
+        return await self.message_queries.fetch_n_messages(
+            conversation_id = conversation_id,
+            user_id = user_id,
+            limit = limit
+        )

@@ -10,6 +10,7 @@ if TYPE_CHECKING:
     from .chunks import Chunks
     from .embeddings import Embeddings
     from .file_processing_job import FileProcessingJob
+    from .user_memory import UserMemory
 
 class User(SQLModel, table = True):
     __tablename__ = "user"
@@ -28,3 +29,4 @@ class User(SQLModel, table = True):
     chunks : list["Chunks"] = Relationship(back_populates = "user", sa_relationship_kwargs = {"foreign_keys" : "[Chunks.user_id]"})
     embeddings : list["Embeddings"] = Relationship(back_populates = "user", sa_relationship_kwargs = {"foreign_keys" : "[Embeddings.user_id]"})
     file_processing_job : list["FileProcessingJob"] = Relationship(back_populates = "user", sa_relationship_kwargs = {"foreign_keys" : "[FileProcessingJob.user_id]"})
+    user_memory : list["UserMemory"] = Relationship(back_populates = "user", sa_relationship_kwargs = {"foreign_keys" : "[UserMemory.user_id]"})
