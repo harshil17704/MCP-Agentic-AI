@@ -1,0 +1,410 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>ChatMind - AI Assistant</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+      /* Animations */
+      @keyframes fadeIn {
+        from {
+          opacity: 0;
+          transform: translateY(10px);
+        }
+        to {
+          opacity: 1;
+          transform: translateY(0);
+        }
+      }
+
+      @keyframes slideIn {
+        from {
+          opacity: 0;
+          transform: translateX(-20px);
+        }
+        to {
+          opacity: 1;
+          transform: translateX(0);
+        }
+      }
+
+      @keyframes float {
+        0%, 100% {
+          transform: translateY(0px);
+        }
+        50% {
+          transform: translateY(-10px);
+        }
+      }
+
+      @keyframes gradient {
+        0%, 100% {
+          background-position: 0% 50%;
+        }
+        50% {
+          background-position: 100% 50%;
+        }
+      }
+
+      .fade-in {
+        animation: fadeIn 0.3s ease-out;
+      }
+
+      .slide-in {
+        animation: slideIn 0.3s ease-out;
+      }
+
+      .animate-float {
+        animation: float 3s ease-in-out infinite;
+      }
+
+      .animate-gradient {
+        background-size: 200% 200%;
+        animation: gradient 3s ease infinite;
+      }
+
+      /* Custom Scrollbar */
+      ::-webkit-scrollbar {
+        width: 6px;
+      }
+
+      ::-webkit-scrollbar-track {
+        background: transparent;
+      }
+
+      ::-webkit-scrollbar-thumb {
+        background: #cbd5e1;
+        border-radius: 3px;
+      }
+
+      ::-webkit-scrollbar-thumb:hover {
+        background: #94a3b8;
+      }
+
+      /* Modal Backdrop */
+      .modal-backdrop {
+        backdrop-filter: blur(8px);
+        background: rgba(0, 0, 0, 0.5);
+      }
+
+      /* Kebab Menu */
+      .kebab-menu {
+        opacity: 0;
+        pointer-events: auto;
+        transition: opacity 0.15s ease;
+        position: absolute;
+        right: 10px;
+        top: 50%;
+        transform: translateY(-50%);
+        z-index: 10;
+      }
+
+      .chat-item:hover .kebab-menu {
+        opacity: 1;
+        pointer-events: auto;
+      }
+
+
+      .dropdown-menu {
+        display: none;
+        position: absolute;
+        right: 0;
+        top: 100%;
+        margin-top: 5px;
+        background: white;
+        border-radius: 8px;
+        box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+        z-index: 50;
+        min-width: 120px;
+      }
+
+      .dropdown-menu.show {
+        display: block;
+        animation: fadeIn 0.2s ease-out;
+      }
+
+      /* Gradient Background */
+      .gradient-bg {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      }
+
+      /* Message typing animation */
+      @keyframes typing {
+        0%, 100% {
+          opacity: 0.2;
+        }
+        50% {
+          opacity: 1;
+        }
+      }
+
+      .typing-indicator span {
+        animation: typing 1.4s infinite;
+      }
+
+      .typing-indicator span:nth-child(2) {
+        animation-delay: 0.2s;
+      }
+
+      .typing-indicator span:nth-child(3) {
+        animation-delay: 0.4s;
+      }
+    </style>
+  </head>
+
+  <body class="bg-gradient-to-br from-blue-50 via-indigo-50 to-purple-50 h-screen overflow-hidden">
+    <div class="flex h-full">
+      <!-- Sidebar -->
+      <aside class="w-80 bg-white/80 backdrop-blur-lg border-r border-blue-200/50 flex flex-col shadow-xl">
+        <!-- Header -->
+        <div class="p-6 border-b border-blue-200/50">
+          <div class="flex items-center gap-3 mb-6">
+            <div class="w-10 h-10 bg-gradient-to-br from-blue-500 to-indigo-600 rounded-lg flex items-center justify-center text-white font-bold text-lg shadow-lg">
+              ⚡
+            </div>
+            <span class="text-2xl font-bold bg-gradient-to-r from-blue-600 to-indigo-600 bg-clip-text text-transparent">ChatMind</span>
+          </div>
+
+          <button
+            id="newChatBtn"
+            class="w-full bg-gradient-to-r from-blue-600 to-indigo-600 text-white py-3 px-4 rounded-xl hover:from-blue-700 hover:to-indigo-700 transition-all duration-300 font-semibold shadow-lg hover:shadow-xl hover:scale-105 flex items-center justify-center gap-2"
+          >
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path>
+            </svg>
+            New Conversation
+          </button>
+        </div>
+
+        <!-- Conversations List -->
+        <div class="flex-1 overflow-y-auto p-4 overflow-x-visible">
+          <p class="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-3 px-2">Recent Conversations</p>
+          <div id="chatList" class="space-y-2"></div>
+        </div>
+
+        <!-- User Profile -->
+        <div class="p-4 border-t border-blue-200/50 bg-white/50">
+          <div class="flex items-center gap-3 p-3 rounded-xl hover:bg-blue-50 transition cursor-pointer group">
+            <div class="w-10 h-10 rounded-full bg-gradient-to-br from-blue-400 to-indigo-500 flex items-center justify-center text-white font-semibold shadow-md">
+              U
+            </div>
+            <div class="flex-1">
+              <p class="text-sm font-semibold text-gray-900">User</p>
+              <p class="text-xs text-gray-500">View Profile</p>
+            </div>
+            <svg class="w-5 h-5 text-gray-400 group-hover:text-blue-600 transition" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"></path>
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path>
+            </svg>
+          </div>
+        </div>
+      </aside>
+
+      <!-- Chat Area -->
+      <main class="flex-1 flex flex-col relative">
+        <!-- Chat Header -->
+        <!-- <div class="bg-white/80 backdrop-blur-lg border-b border-blue-200/50 p-4 shadow-sm">
+          <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-full bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center text-white font-bold shadow-md">
+              AI
+            </div>
+            <div>
+              <h2 class="text-lg font-bold text-gray-900">ChatMind Assistant</h2>
+              <div class="flex items-center gap-1">
+                <div class="w-2 h-2 bg-green-500 rounded-full animate-pulse"></div>
+                <p class="text-xs text-gray-500">Online</p>
+              </div>
+            </div>
+          </div>
+        </div> -->
+
+        <!-- Messages Area -->
+        <div id="messages" class="flex-1 overflow-y-auto p-6 space-y-6">
+          <!-- Welcome message will be shown here when no messages -->
+          <div id="welcomeMessage" class="flex items-center justify-center h-full">
+            <div class="text-center max-w-md fade-in">
+              <div class="w-20 h-20 bg-gradient-to-br from-blue-500 to-indigo-600 rounded-2xl flex items-center justify-center text-white text-3xl mx-auto mb-4 shadow-xl animate-float">
+                ⚡
+              </div>
+              <h3 class="text-2xl font-bold text-gray-900 mb-2">Welcome to ChatMind</h3>
+              <p class="text-gray-600">Start a conversation with your AI assistant. Ask anything!</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- File Preview Area -->
+        <div
+          id="filePreviewContainer"
+          class="px-6 pb-2 hidden"
+        >
+          <div class="max-w-4xl mx-auto flex flex-wrap gap-2">
+            <!-- File chips will be injected here -->
+          </div>
+        </div>
+
+        <!-- Input Area -->
+        <div class="p-6 bg-white/80 backdrop-blur-lg border-t border-blue-200/50">
+          <div class="max-w-4xl mx-auto">
+            <div class="relative flex items-center gap-3">
+              <!-- File Upload Button -->
+              <button
+                id="uploadBtn"
+                type="button"
+                class="bg-white border-2 border-blue-200 text-blue-600 p-4 rounded-2xl
+                      hover:bg-blue-50 transition-all shadow-sm"
+                title="Upload files"
+              >
+                📎
+              </button>
+
+              <!-- Hidden File Input -->
+              <input
+                id="fileInput"
+                type="file"
+                multiple
+                class="hidden"
+              />
+              <input
+                id="userInput"
+                type="text"
+                autocomplete="off"
+                autocorrect="off"
+                autocapitalize="off"
+                placeholder="Type your message..."
+                class="flex-1 border-2 border-blue-200 rounded-2xl px-6 py-4 focus:outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-100 transition-all bg-white shadow-sm"
+              />
+              <button
+                id="sendBtn"
+                class="bg-gradient-to-r from-blue-600 to-indigo-600 text-white p-4 rounded-2xl hover:from-blue-700 hover:to-indigo-700 transition-all duration-300 shadow-lg hover:shadow-xl hover:scale-105 flex items-center justify-center"
+              >
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5m0 0l-5 5m5-5H6"></path>
+                </svg>
+              </button>
+            </div>
+          </div>
+        </div>
+      </main>
+    </div>
+
+    <!-- New Chat Modal -->
+    <div id="newChatModal" class="fixed inset-0 z-50 hidden">
+      <div class="modal-backdrop absolute inset-0" onclick="closeNewChatModal()"></div>
+      <div class="absolute inset-0 flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full p-8 relative fade-in">
+          <button onclick="closeNewChatModal()" class="absolute top-4 right-4 text-gray-400 hover:text-gray-600 transition">
+            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+            </svg>
+          </button>
+
+          <div class="text-center mb-6">
+            <div class="w-16 h-16 bg-gradient-to-br from-blue-500 to-indigo-600 rounded-2xl flex items-center justify-center text-white text-2xl mx-auto mb-4 shadow-lg">
+              💬
+            </div>
+            <h3 class="text-2xl font-bold text-gray-900 mb-2">New Conversation</h3>
+            <p class="text-gray-600">Give your conversation a memorable title</p>
+          </div>
+
+          <form id="newChatForm" onsubmit="handleNewChatSubmit(event)">
+            <div class="mb-6">
+              <label class="block text-sm font-semibold text-gray-700 mb-2">Conversation Title</label>
+              <input
+                id="chatTitleInput"
+                type="text"
+                placeholder="e.g., Project Ideas, Daily Questions..."
+                class="w-full border-2 border-blue-200 rounded-xl px-4 py-3 focus:outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-100 transition-all"
+                required
+              />
+            </div>
+
+            <div class="flex gap-3">
+              <button
+                type="button"
+                onclick="closeNewChatModal()"
+                class="flex-1 px-6 py-3 border-2 border-gray-300 text-gray-700 font-semibold rounded-xl hover:bg-gray-50 transition"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                class="flex-1 px-6 py-3 bg-gradient-to-r from-blue-600 to-indigo-600 text-white font-semibold rounded-xl hover:from-blue-700 hover:to-indigo-700 transition-all shadow-lg hover:shadow-xl"
+              >
+                Create
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+    <!-- Drag & Drop Overlay -->
+    <div
+      id="dropZone"
+      class="fixed inset-0 z-40 hidden items-center justify-center bg-blue-900/40 backdrop-blur-sm"
+    >
+      <div class="bg-white rounded-2xl p-10 shadow-2xl border-4 border-dashed border-blue-400 text-center">
+        <p class="text-xl font-semibold text-blue-600 mb-2">
+          Drop files here
+        </p>
+        <p class="text-sm text-gray-500">
+          Release to upload files to this conversation
+        </p>
+      </div>
+    </div>
+    <!-- Delete Conversation Modal -->
+    <div id="deleteChatModal" class="fixed inset-0 z-50 hidden">
+      <div class="modal-backdrop absolute inset-0 bg-black/40 backdrop-blur-sm" onclick="closeDeleteModal()"></div>
+
+      <div class="absolute inset-0 flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl shadow-2xl max-w-md w-full p-8 relative fade-in transform transition-all">
+
+          <!-- Close -->
+          <button onclick="closeDeleteModal()"
+            class="absolute top-5 right-5 w-8 h-8 flex items-center justify-center text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded-full transition-all duration-200">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+            </svg>
+          </button>
+
+          <!-- Icon -->
+          <div class="text-center mb-6">
+            <div class="w-20 h-20 bg-gradient-to-br from-red-100 to-red-50 rounded-3xl flex items-center justify-center mx-auto mb-5 shadow-lg ring-4 ring-red-50">
+              <svg class="w-10 h-10 text-red-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
+              </svg>
+            </div>
+            <h3 class="text-2xl font-bold text-gray-900 mb-2">
+              Delete Conversation?
+            </h3>
+            <p class="text-gray-500 text-sm leading-relaxed">
+              This conversation will be permanently deleted.<br/>This action cannot be undone.
+            </p>
+          </div>
+
+          <!-- Actions -->
+          <div class="flex gap-3">
+            <button
+              onclick="closeDeleteModal()"
+              class="flex-1 px-6 py-3.5 border-2 border-gray-200 text-gray-700 font-semibold rounded-xl hover:bg-gray-50 hover:border-gray-300 transition-all duration-200 active:scale-95">
+              Cancel
+            </button>
+
+            <button
+              id="confirmDeleteBtn"
+              class="flex-1 px-6 py-3.5 bg-gradient-to-r from-red-600 to-red-700 text-white font-semibold rounded-xl hover:from-red-700 hover:to-red-800 transition-all duration-200 shadow-lg shadow-red-500/30 active:scale-95">
+              Delete
+            </button>
+          </div>
+
+        </div>
+      </div>
+    </div>
+
+    <script src="./js/utils.js"></script>
+    <script src="./js/api.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/dompurify@3.0.6/dist/purify.min.js"></script>
+    <script src="./js/chat.js"></script>
+  </body>
+</html>

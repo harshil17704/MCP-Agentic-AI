@@ -2,7 +2,7 @@ from backend.app.repository.base_query import BaseQuery
 from backend.app.models.messages import Message
 from sqlmodel import select
 from uuid import UUID
-from typing import Optional
+from typing import List
 
 class MessageQuery(BaseQuery):
     """
@@ -43,3 +43,36 @@ class MessageQuery(BaseQuery):
             .order_by(Message.created_at.asc())
         )
         return self.session.exec(statement).all()
+
+    def get_replies_for_message(self, parent_message_id : UUID) -> List[Message]:
+        """This is the function for fetching replies to particular user message.
+
+        Args:
+            parent_message_id (UUID): Parent Message ID
+
+        Returns:
+            List[Message]: List of Replies
+        """
+        statement = (
+            select(Message)
+            .where(Message.parent_message_id == parent_message_id)
+            .order_by(Message.created_at.asc())
+        )
+        return self.session.exec(statement).all()
+
+    def fetch_n_messages(self, conversation_id : UUID, user_id : UUID, limit : int):
+        """This is the function used for fetching last N messages for STM.
+
+        Args:
+            conversation_id (UUID): Conversation ID
+            user_id (UUID): User ID
+            limit (int): Limit
+        """
+
+        stmt = (
+            select(Message)
+            .where(Message.conversation_id == conversation_id, Message.user_id == user_id)
+            .order_by(Message.created_at.desc())
+            .limit(limit=limit)
+        )
+        return self.session.exec(stmt).all()

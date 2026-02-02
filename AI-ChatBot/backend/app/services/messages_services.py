@@ -4,9 +4,6 @@ from backend.app.models.messages import MessageRole
 from backend.app.core.tokenizer.token_counter import TokenCounter
 from backend.app.schemas.messages import MessageCreate
 from uuid import UUID
-from typing import List, Type
-from backend.app.models.messages import MessageRole
-from backend.app.schemas.messages import AssistantMessageCreate
 
 class MessageServices(BaseService):
     """
@@ -26,7 +23,7 @@ class MessageServices(BaseService):
         Args:
             id: Conversation ID
             data (dict): Message Payload
-            user (Type[User]): User Object
+            user_id (UUID): User ID
         """
         temp = MessageCreate(
             role=MessageRole.USER,
@@ -59,3 +56,17 @@ class MessageServices(BaseService):
         """
         messages = self.message_queries.get_message(conversation_id, user_id)
         return self.ok(message = "Chat is Fetched Successfully", data = messages)
+
+    async def get_recent_messages(self, conversation_id: UUID, user_id : UUID, limit: int):
+        """This is the function for fetching last N messages for STM
+
+        Args:
+            conversation_id (UUID): Conversation ID
+            user_id (UUID): User ID
+            limit (int): Limit
+        """
+        return await self.message_queries.fetch_n_messages(
+            conversation_id = conversation_id,
+            user_id = user_id,
+            limit = limit
+        )

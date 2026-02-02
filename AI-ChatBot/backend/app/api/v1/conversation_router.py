@@ -55,7 +55,7 @@ def get_conversation_by_id(id : str, user : User = Depends(get_current_user), se
         session (Session, optional): Database Session. Defaults to Depends(get_session).
     """
     conversation_services = ConversationServices(session)
-    return conversation_services.get_conversation_by_id(id, user)
+    return conversation_services.get_conversation_by_id(id, user.id)
 
 # Endpoint for updating the conversation
 @router.put("/{id}")

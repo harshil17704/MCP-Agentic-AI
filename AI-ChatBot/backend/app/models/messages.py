@@ -24,6 +24,7 @@ class Message(SQLModel, table = True):
 
     conversation_id : UUID = Field(foreign_key = "conversation.id", ondelete = "CASCADE")
     user_id : UUID = Field(foreign_key = "user.id", ondelete = "CASCADE")
+    parent_message_id: Optional[UUID] = Field(default=None, foreign_key="messages.id", index=True)
     created_at : datetime = Field(default_factory =lambda: datetime.now(timezone.utc))
     updated_at : datetime = Field(default_factory = lambda: datetime.now(timezone.utc))
 

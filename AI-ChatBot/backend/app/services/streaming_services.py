@@ -14,11 +14,10 @@ from backend.app.core.embeddings.sentence_transformer_embedding import SentenceT
 from backend.app.core.vector.store.chroma_store import ChromaVectorStore
 
 class StreamingServices(BaseService):
-    """Service class created for handling conversation message stream related operations.
-
-    Args:
-        BaseService : Base Service class for common functionality
     """
+    Service class for handling real-time streaming responses.
+    """
+
     def __init__(self, session):
         self.session = session
         self.message_services = MessageServices(session)

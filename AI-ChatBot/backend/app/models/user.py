@@ -10,6 +10,7 @@ if TYPE_CHECKING:
     from .chunks import Chunks
     from .embeddings import Embeddings
     from .file_processing_job import FileProcessingJob
+    from .user_memory import UserMemory
 
 class User(SQLModel, table = True):
     __tablename__ = "user"
