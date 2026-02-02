@@ -29,4 +29,4 @@ class User(SQLModel, table = True):
     chunks : list["Chunks"] = Relationship(back_populates = "user", sa_relationship_kwargs = {"foreign_keys" : "[Chunks.user_id]"})
     embeddings : list["Embeddings"] = Relationship(back_populates = "user", sa_relationship_kwargs = {"foreign_keys" : "[Embeddings.user_id]"})
     file_processing_job : list["FileProcessingJob"] = Relationship(back_populates = "user", sa_relationship_kwargs = {"foreign_keys" : "[FileProcessingJob.user_id]"})
-    user_memory : list["UserMemory"] = Relationship(back_populates = "user", sa_relationship_kwargs = {"foreign_keys" : "[UserMemory.user_id]"})
+    # memories : list["UserMemory"] = Relationship(back_populates = "user")

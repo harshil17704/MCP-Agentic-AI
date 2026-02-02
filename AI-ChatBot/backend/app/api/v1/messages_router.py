@@ -6,7 +6,7 @@ from backend.app.dependencies.auth_dependencies import get_current_user
 from backend.app.dependencies.db_dependencies import get_session
 from backend.app.services.messages_services import MessageServices
 from backend.app.models.user import User
-from backend.app.schemas.messages import MessageCreate
+from backend.app.schemas.messages import UserMessageCreate
 
 router = create_base_router(prefix="/message", tags=["Message"])
 

@@ -31,7 +31,7 @@ class Settings:
 
     # Public Paths - Paths that don't require JWT Authentication
 
-    PUBLIC_PATH: List[str] = ["/login", "/register", "/auth/login", "/auth/register", "/docs", "/openapi.json"]
+    PUBLIC_PATH: List[str] = ["/login", "/register", "/auth/login", "/auth/register", "/docs", "/stream", "/openapi.json"]
 
     # ChromaDB Configurations
     CHROMA_COLLECTION_NAME = "uploaded_documents"
