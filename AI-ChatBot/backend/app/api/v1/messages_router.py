@@ -12,7 +12,7 @@ router = create_base_router(prefix="/message", tags=["Message"])
 
 # Endpoint for creating message
 @router.post("/{id}/send")
-def send_message(id: str, data : MessageCreate, user : User = Depends(get_current_user), session : Session = Depends(get_session)):
+def send_message(id: str, data : UserMessageCreate, user : User = Depends(get_current_user), session : Session = Depends(get_session)):
     """This is the function for creating a new message.
 
     Args:
