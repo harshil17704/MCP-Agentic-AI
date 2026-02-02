@@ -16,3 +16,8 @@ class UserMessageUpdate(SQLModel):
 class AssistantMessageUpdate(SQLModel):
     role: MessageRole = Field(default=MessageRole.ASSISTANT)
     content: str
+    token_count: int
+    parent_message_id: Optional[UUID] = None
+
+class UserMessageCreate(SQLModel):
+    content: str

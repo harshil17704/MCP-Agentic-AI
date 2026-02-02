@@ -20,6 +20,7 @@ class Message(SQLModel, table = True):
     id : UUID = Field(default_factory = uuid4, primary_key = True)
     role : MessageRole
     content : str
+    token_count: int = Field(default=0)
 
     conversation_id : UUID = Field(foreign_key = "conversation.id", ondelete = "CASCADE")
     user_id : UUID = Field(foreign_key = "user.id", ondelete = "CASCADE")
@@ -29,3 +30,19 @@ class Message(SQLModel, table = True):
     # Relationships
     conversation : "Conversation" = Relationship(back_populates = "messages", sa_relationship_kwargs = {"foreign_keys" : "[Message.conversation_id]"})
     user : "User" = Relationship(back_populates = "messages", sa_relationship_kwargs = {"foreign_keys" : "[Message.user_id]"})
+    # 🔥 PARENT message
+    parent: Optional["Message"] = Relationship(
+        back_populates="children",
+        sa_relationship_kwargs={
+            "remote_side": "Message.id",
+        },
+    )
+
+    # 🔥 CHILD messages (THIS FIXES YOUR ERROR)
+    children: list["Message"] = Relationship(
+        back_populates="parent",
+        sa_relationship_kwargs={
+            "cascade": "all, delete-orphan",
+            "passive_deletes": True,
+        },
+    )
