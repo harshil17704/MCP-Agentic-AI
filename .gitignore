@@ -54,3 +54,6 @@ alembic/versions/__pycache__/
 
 # ------------ Docker ------------
 *.pid
+
+AI-ChatBot/chroma_data/
+AI-ChatBot/uploads/
