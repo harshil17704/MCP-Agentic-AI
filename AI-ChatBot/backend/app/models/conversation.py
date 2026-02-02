@@ -25,8 +25,9 @@ class Conversation(SQLModel, table = True):
 
     # Relationships
     user : "User" = Relationship(back_populates = "conversations", sa_relationship_kwargs = {"foreign_keys": "[Conversation.user_id]"})
-    messages : list["Message"] = Relationship(back_populates = "conversation", sa_relationship_kwargs = {"foreign_keys": "[Message.conversation_id]"})
-    files : list["Files"] = Relationship(back_populates = "conversation", sa_relationship_kwargs = {"foreign_keys" : "[Files.conversation_id]"})
-    chunks : list["Chunks"] = Relationship(back_populates = "conversation", sa_relationship_kwargs = {"foreign_keys" : "[Chunks.conversation_id]"})
-    embeddings : list["Embeddings"] = Relationship(back_populates = "conversation", sa_relationship_kwargs = {"foreign_keys" : "[Embeddings.conversation_id]"})
-    file_processing_job : list["FileProcessingJob"] = Relationship(back_populates = "conversation", sa_relationship_kwargs = {"foreign_keys" : "[FileProcessingJob.conversation_id]"})
+    messages : list["Message"] = Relationship(back_populates = "conversation", sa_relationship_kwargs = {"cascade": "all, delete-orphan","foreign_keys": "[Message.conversation_id]"})
+    files : list["Files"] = Relationship(back_populates = "conversation", sa_relationship_kwargs = {"cascade": "all, delete-orphan","foreign_keys" : "[Files.conversation_id]"})
+    chunks : list["Chunks"] = Relationship(back_populates = "conversation", sa_relationship_kwargs = {"cascade": "all, delete-orphan","foreign_keys" : "[Chunks.conversation_id]"})
+    embeddings : list["Embeddings"] = Relationship(back_populates = "conversation", sa_relationship_kwargs = {"cascade": "all, delete-orphan","foreign_keys" : "[Embeddings.conversation_id]"})
+    file_processing_job : list["FileProcessingJob"] = Relationship(back_populates = "conversation", sa_relationship_kwargs = {"cascade": "all, delete-orphan","foreign_keys" : "[FileProcessingJob.conversation_id]"})
+    # memories : list["UserMemory"] = Relationship(back_populates = "conversation")

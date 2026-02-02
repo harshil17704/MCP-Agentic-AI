@@ -41,6 +41,6 @@ class Files(SQLModel, table = True):
     # Relationship
     user : "User" = Relationship(back_populates = "files", sa_relationship_kwargs = {"foreign_keys" : "[Files.user_id]"})
     conversation: "Conversation" = Relationship(back_populates = "files", sa_relationship_kwargs = {"foreign_keys" : "[Files.conversation_id]"})
-    chunks : list["Chunks"] = Relationship(back_populates = "files", sa_relationship_kwargs = {"foreign_keys" : "[Chunks.file_id]"})
-    embeddings : list["Embeddings"] = Relationship(back_populates = "files", sa_relationship_kwargs = {"foreign_keys" : "[Embeddings.file_id]"})
-    file_processing_job : list["FileProcessingJob"] = Relationship(back_populates = "files", sa_relationship_kwargs = {"foreign_keys" : "[FileProcessingJob.file_id]"})
+    chunks : list["Chunks"] = Relationship(back_populates = "files", sa_relationship_kwargs = {"cascade": "all, delete-orphan","foreign_keys" : "[Chunks.file_id]"})
+    embeddings : list["Embeddings"] = Relationship(back_populates = "files", sa_relationship_kwargs = {"cascade": "all, delete-orphan","foreign_keys" : "[Embeddings.file_id]"})
+    file_processing_job : list["FileProcessingJob"] = Relationship(back_populates = "files", sa_relationship_kwargs = {"cascade": "all, delete-orphan","foreign_keys" : "[FileProcessingJob.file_id]"})
