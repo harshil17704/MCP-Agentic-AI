@@ -10,6 +10,7 @@ if TYPE_CHECKING:
     from .chunks import Chunks
     from .embeddings import Embeddings
     from .file_processing_job import FileProcessingJob
+    from .user_memory import UserMemory
 
 
 class Conversation(SQLModel, table = True):
@@ -19,6 +20,10 @@ class Conversation(SQLModel, table = True):
     title : str
 
     user_id : UUID = Field(foreign_key = "user.id", ondelete = "CASCADE")
+
+    summary: Optional[str] = Field(default=None)
+    last_summarized_message_id: Optional[UUID] = Field(default=None)
+    last_summarized_at: Optional[datetime] = Field(default=None)
 
     created_at : datetime = Field(default_factory = lambda: datetime.now(timezone.utc))
     updated_at : datetime = Field(default_factory = lambda: datetime.now(timezone.utc))
@@ -30,3 +35,4 @@ class Conversation(SQLModel, table = True):
     chunks : list["Chunks"] = Relationship(back_populates = "conversation", sa_relationship_kwargs = {"foreign_keys" : "[Chunks.conversation_id]"})
     embeddings : list["Embeddings"] = Relationship(back_populates = "conversation", sa_relationship_kwargs = {"foreign_keys" : "[Embeddings.conversation_id]"})
     file_processing_job : list["FileProcessingJob"] = Relationship(back_populates = "conversation", sa_relationship_kwargs = {"foreign_keys" : "[FileProcessingJob.conversation_id]"})
+    user_memory : list["UserMemory"] = Relationship(back_populates = "conversation", sa_relationship_kwargs = {"foreign_keys" : "[UserMemory.conversation_id]"})

@@ -65,4 +65,20 @@ class Settings:
     # Ollama
     # OLLAMA_BASE_URL = os.getenv("OLLAMA_BASE_URL", "http://localhost:11434")
 
+    # HuggingFace Summarizer
+    SUMMERIZER_MODEL_NAME = os.getenv("SUMMARIZER_MODEL_NAME")
+
+    # STM
+    STM_MESSAGE_LIMIT = 15
+
+    # Token Management
+    MAX_CONTEXT_TOKENS = 3000
+
+    # LTM
+    LTM_TOP_K = 5
+
+    # Summarization
+    SUMMARY_TRIGGER_RATIO = 0.7
+
+
 settings = Settings()

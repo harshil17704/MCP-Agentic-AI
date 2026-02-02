@@ -42,14 +42,14 @@ class ConversationServices(BaseService):
         conversations = self.conversation_queries.get_conversations(user.id, title)
         return self.ok(message = "Conversations Listed Successfully", data = conversations)
 
-    def get_conversation_by_id(self, id : UUID, user : User):
+    def get_conversation_by_id(self, id : UUID, user_id : UUID):
         """This is the function for getting the conversation by its ID.
 
         Args:
             id (UUID): Conversation ID
             user (Type[User]): User Object
         """
-        conversation = self.conversation_queries.get_conversations_by_id(id, user.id)
+        conversation = self.conversation_queries.get_conversations_by_id(id, user_id)
         if not conversation:
             return self.not_found(message = "Conversation Not Found")
         return self.ok(message = "Conversation Fetched Successfully", data = conversation)
@@ -83,3 +83,18 @@ class ConversationServices(BaseService):
         self.conversation_queries.delete_conversation(conversation_id, user.id)
 
         return self.no_content(message = "Conversation Deleted Successfully")
+
+    async def update_summary(self, data, conversation_id : UUID, user_id : UUID):
+        """This is the function used to add or update the summary field in conversation table.
+
+        Args:
+            data : Update Payload
+            conversation_id (UUID): Conversation ID
+            user_id (UUID): User ID
+        """
+        if not self.conversation_queries.get_conversations_by_id(conversation_id, user_id):
+            return self.not_found(message = "Conversation Not Found")
+
+        updated_conversation = self.conversation_queries.update_conversations(data, conversation_id, user_id)
+
+        return await self.ok(message = "Conversations Listed Successfully", data = updated_conversation)
