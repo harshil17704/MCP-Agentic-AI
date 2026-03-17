@@ -57,7 +57,7 @@ class MessageServices(BaseService):
         messages = self.message_queries.get_message(conversation_id, user_id)
         return self.ok(message = "Chat is Fetched Successfully", data = messages)
 
-    async def get_recent_messages(self, conversation_id: UUID, user_id : UUID, limit: int):
+    def get_recent_messages(self, conversation_id: UUID, user_id : UUID, limit: int):
         """This is the function for fetching last N messages for STM
 
         Args:
@@ -65,7 +65,7 @@ class MessageServices(BaseService):
             user_id (UUID): User ID
             limit (int): Limit
         """
-        return await self.message_queries.fetch_n_messages(
+        return self.message_queries.fetch_n_messages(
             conversation_id = conversation_id,
             user_id = user_id,
             limit = limit

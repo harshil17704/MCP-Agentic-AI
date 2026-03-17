@@ -113,6 +113,18 @@ class FilesQuery(BaseQuery):
         file = self.get_file_by_id(id, user_id, conversation_id)
         return self.update(file, {"processed_at": processed_at})
 
+    def update_parent_message_id(self, parent_message_id : UUID, id : UUID, user_id : UUID, conversation_id : UUID):
+        """This is the fuunction used to update the parent_message_id field.
+
+        Args:
+            parent_message_id (UUID): Parent Message ID.
+            id (UUID): File ID
+            user_id (UUID): User ID
+            conversation_id (UUID): Conversation ID
+        """
+        file = self.get_file_by_id(id, user_id, conversation_id)
+        return self.update(file, {"parent_message_id": parent_message_id})
+
     def delete_file(self, id : UUID, user_id : UUID, conversation_id : UUID):
         """This is the fuunction used to delete the specified file.
 

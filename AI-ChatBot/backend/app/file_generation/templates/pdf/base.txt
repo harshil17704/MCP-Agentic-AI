@@ -1,0 +1,15 @@
+You are generating content for a PDF document.
+
+Rules:
+- Output clean readable text
+- Use headings where appropriate
+- No markdown symbols
+- No explanations
+
+Context:
+{{context}}
+
+User Request:
+{{user_prompt}}
+
+Output:

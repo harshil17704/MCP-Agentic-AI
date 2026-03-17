@@ -24,7 +24,7 @@ class STMManager:
         self.token_counter = TokenCounter()
 
     async def get_stm_messages(self, conversation_id: UUID, user_id : UUID) -> List[dict]:
-        """This is the function used to get the token-safe STM Messages.
+        """This is the function used to get the token safe STM Messages.
 
         Args:
             conversation_id (UUID): Conversation ID
@@ -35,7 +35,7 @@ class STMManager:
         """
 
         # Fetch last N messages (newest first)
-        messages = await self.message_services.get_recent_messages(conversation_id = conversation_id, user_id = user_id, limit = settings.STM_MESSAGE_LIMIT)
+        messages = self.message_services.get_recent_messages(conversation_id = conversation_id, user_id = user_id, limit = settings.STM_MESSAGE_LIMIT)
 
         if not messages:
             return []
@@ -68,8 +68,8 @@ class STMManager:
 
         for message in reversed(messages):
             message_tokens = self.token_counter.count_message(
-                role=message.get("role", ""),
-                content=message.get("content", "")
+                role=getattr(message, "role", ""),
+                content=getattr(message, "content", "")
             )
 
             if total_tokens + message_tokens > settings.MAX_CONTEXT_TOKENS:

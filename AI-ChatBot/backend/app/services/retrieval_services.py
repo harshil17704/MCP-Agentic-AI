@@ -63,7 +63,7 @@ class RetrievalServices(BaseService):
         metadatas = results.get("metadatas", [[]])[0]
 
         if not chunk_ids:
-            return self.not_found(message = "No Relavant Chunks Retrieved")
+            return self.ok(message = "No Relavant Chunks Retrieved", data=[])
 
         chunks = []
         for chunk_id, metadata in zip(chunk_ids, metadatas):
