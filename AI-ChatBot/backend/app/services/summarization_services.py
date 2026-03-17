@@ -1,5 +1,5 @@
 from datetime import datetime, timezone
-from typing import List, Dict
+from typing import List, Dict, Any
 from uuid import UUID
 
 from backend.app.services.conversation_services import ConversationServices
@@ -8,6 +8,8 @@ from backend.app.core.tokenizer.token_counter import TokenCounter
 from backend.app.core.llm.hf_summarizer import HuggingFaceSummarizer
 from backend.app.core.config import settings
 from backend.app.schemas.conversations import ConversationUpdateSummary
+from backend.app.services.memory_promotion_services import MemoryPromotionServices
+from backend.app.models.messages import Message
 
 class ConversationSummarizationService:
     """
@@ -19,6 +21,7 @@ class ConversationSummarizationService:
         self.session = session
         self.conversation_services = ConversationServices(session)
         self.message_services = MessageServices(session)
+        self.memory_promotion_services = MemoryPromotionServices(session)
         self.token_counter = TokenCounter()
         self.summarizer = HuggingFaceSummarizer()
 
@@ -30,8 +33,8 @@ class ConversationSummarizationService:
             max_context_tokens (int): Max Limit
         """
 
-        messages = await self.message_services.get_messages(conversation_id = conversation_id, user_id = user_id)
-
+        messages_response = self.message_services.get_messages(conversation_id = conversation_id, user_id = user_id)
+        messages = messages_response["data"]
         if not messages:
             return
 
@@ -42,7 +45,7 @@ class ConversationSummarizationService:
 
         await self._summarize(conversation_id, user_id, messages)
 
-    async def _summarize(self,conversation_id: UUID, user_id : UUID, messages: List[Dict[str, str]]) -> None:
+    async def _summarize(self,conversation_id: UUID, user_id : UUID, messages: List[Message]) -> None:
         """This is the helper function for getting the summary.
 
         Args:
@@ -50,8 +53,8 @@ class ConversationSummarizationService:
             user_id (UUID): User ID
             messages (List[Dict[str, str]]): List of Messages
         """
-        conversation = await self.conversation_services.get_conversation_by_id(conversation_id, user_id)
-
+        conversation_response = await self.conversation_services.get_conversation_by_id(conversation_id, user_id)
+        conversation = conversation_response["data"]
         last_summarized_id = conversation.last_summarized_message_id
 
         messages_to_summarize = self._get_unsummarized_messages(
@@ -62,11 +65,14 @@ class ConversationSummarizationService:
             return
 
         conversation_text = "\n".join(
-            f"{msg['role'].upper()}: {msg['content']}"
+            f"{msg.role.upper()}: {msg.content}"
             for msg in messages_to_summarize
         )
 
         summary = self.summarizer.summarize(conversation_text)
+
+        if conversation.summary:
+            summary = f"{conversation.summary}\n{summary}"
 
         data = ConversationUpdateSummary(
             summary = summary,
@@ -75,8 +81,12 @@ class ConversationSummarizationService:
         )
 
         await self.conversation_services.update_summary(data = data, conversation_id = conversation_id, user_id = user_id)
+        await self.memory_promotion_services.promote_from_conversation(
+        conversation_id=conversation_id,
+        user_id=user_id,
+    )
 
-    def _get_unsummarized_messages(self,messages: List[Dict[str,]],last_summarized_id : UUID) -> List[Dict[str, str]]:
+    def _get_unsummarized_messages(self,messages: List[Message],last_summarized_id : UUID) -> List[Message]:
         """This is the function used to retrieve the unsummarized messages.
 
         Args:

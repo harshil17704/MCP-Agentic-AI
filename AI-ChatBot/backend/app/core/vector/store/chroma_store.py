@@ -5,10 +5,15 @@ import os
 from backend.app.core.config import settings
 
 class ChromaVectorStore(BaseVectorStore):
-    def __init__(self):
+    def __init__(self, name: str | None = None):
         os.makedirs(settings.CHROMA_PERSIST_DIR, exist_ok=True)
         self.client = ChromaClient()
-        self.collection = self.client.get_collection()
+        if name is None:
+            name = settings.CHROMA_COLLECTION_NAME
+
+        self.collection = self.client.get_collection(
+            name=name
+        )
 
     def add_vectors(self, ids: List[str], vectors: List[List[float]], documents: List[str], metadatas: List[Dict[str, Any]]):
         self.collection.add(ids=ids, embeddings=vectors, documents=documents, metadatas=metadatas)

@@ -13,7 +13,7 @@ class ChromaClient:
             os.path.abspath(settings.CHROMA_PERSIST_DIR)
         )
 
-    def get_collection(self, name = settings.CHROMA_COLLECTION_NAME):
+    def get_collection(self, name : str):
         """This is the function for fetching the data stored in the Chroma DB.
 
         Args:
