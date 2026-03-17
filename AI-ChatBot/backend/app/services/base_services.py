@@ -47,6 +47,10 @@ class BaseService:
     def conflict(self, message : Optional[str] = None, data : Optional[Any] = None) -> Dict[str, Any]:
         raise AppException(status.HTTP_409_CONFLICT, message, data)
 
+    # Method for unprocessable entity
+    def unprocessable(self, message : Optional[str] = None, data : Optional[Any] = None) -> Dict[str, Any]:
+        raise AppException(status.HTTP_422_UNPROCESSABLE_CONTENT, message, data)
+
 
     # Method for returning a success response
     def ok(self, message : Optional[str] = None, data : Optional[Any] = None) -> Dict[str, Any]:

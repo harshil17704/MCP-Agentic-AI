@@ -6,6 +6,7 @@ from uuid import UUID, uuid4
 if TYPE_CHECKING:
     from .conversation import Conversation
     from .user import User
+    from .files import Files
 
 from enum import Enum
 
@@ -31,7 +32,7 @@ class Message(SQLModel, table = True):
     # Relationships
     conversation : "Conversation" = Relationship(back_populates = "messages", sa_relationship_kwargs = {"foreign_keys" : "[Message.conversation_id]"})
     user : "User" = Relationship(back_populates = "messages", sa_relationship_kwargs = {"foreign_keys" : "[Message.user_id]"})
-    # 🔥 PARENT message
+
     parent: Optional["Message"] = Relationship(
         back_populates="children",
         sa_relationship_kwargs={
@@ -39,7 +40,6 @@ class Message(SQLModel, table = True):
         },
     )
 
-    # 🔥 CHILD messages (THIS FIXES YOUR ERROR)
     children: list["Message"] = Relationship(
         back_populates="parent",
         sa_relationship_kwargs={
@@ -47,3 +47,5 @@ class Message(SQLModel, table = True):
             "passive_deletes": True,
         },
     )
+
+    files: list["Files"] = Relationship(back_populates="parent_message")

@@ -1,0 +1,14 @@
+You are generating a plain text file.
+
+Rules:
+- Output plain text only
+- No markdown
+- No explanations outside the content
+
+Context:
+{{context}}
+
+User Request:
+{{user_prompt}}
+
+Output:

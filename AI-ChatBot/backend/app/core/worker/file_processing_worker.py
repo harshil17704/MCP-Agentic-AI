@@ -40,37 +40,6 @@ class FileProcessingWorker:
             embedding = self.embedding,
             vector_store = self.vector_store,
         )
-
-    # async def process_file(self, file_id: UUID, user_id : UUID, conversation_id : UUID):
-    #     """
-    #     Orchestrates the full ingestion pipeline for a file.
-    #     """
-
-    #     try:
-    #         # Mark file as processing
-    #         self.file_queries.update_file_status(FileStatusEnum.processing, file_id, user_id, conversation_id)
-
-    #         # Mark job as running
-    #         jobs = self.file_processing_job_queries.get_job_by_file_id(file_id, user_id, conversation_id)
-    #         job = None
-
-    #         if jobs:
-    #             job = jobs[-1]
-    #             self.file_processing_job_queries.update_job_status(JobStatusEnum.running, job.id, user_id, conversation_id, file_id)
-
-    #         # Run ingestion
-    #         await self.ingestion_service.ingest_file(file_id, user_id, conversation_id)
-
-    #         # Mark file as ready
-    #         self.file_queries.update_file_status(FileStatusEnum.ready, file_id, user_id, conversation_id)
-
-    #         # Mark job as done
-    #         if job:
-    #             self.file_processing_job_queries.update_job_status(JobStatusEnum.done, job.id, user_id, conversation_id, file_id)
-
-    #     except Exception as e:
-    #         # In future: add retry / failure logic
-    #         raise e
     async def process_file(self, file_id: UUID, user_id: UUID, conversation_id: UUID):
         try:
             logging.info(f"[Worker] Starting ingestion for file_id={file_id}")

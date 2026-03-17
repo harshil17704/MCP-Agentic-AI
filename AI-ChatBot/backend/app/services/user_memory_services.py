@@ -3,7 +3,7 @@ from uuid import UUID
 from backend.app.services.base_services import BaseService
 from backend.app.repository.user_memory_query import UserMemoryQuery
 
-class UserMemmoryServices(BaseService):
+class UserMemoryServices(BaseService):
     """Service Class used to handle long term memory of user conversation.
 
     Args:
@@ -17,7 +17,7 @@ class UserMemmoryServices(BaseService):
         """This is the function used to store the conversation memory.
 
         Args:
-            data (_type_): User Memory Payload
+            data : User Memory Payload
             conversation_id (UUID): Conversation ID
             user_id (UUID): User ID
         """
@@ -31,7 +31,9 @@ class UserMemmoryServices(BaseService):
         Args:
             user_id (UUID): User ID
         """
-        memories = await self.repository.get_by_user(user_id)
+        memories = await self.user_memory_queries.get_memories_by_user(user_id)
+
+        return self.ok(message="User Memory Fetched Successfully", data = memories)
 
     async def deactivate_memory(self, memory_id: UUID):
-        await self.repository.deactivate(memory_id)
+        await self.user_memory_queries.deactivate(memory_id)

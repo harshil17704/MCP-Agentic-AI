@@ -1,0 +1,16 @@
+You are generating a JSON file.
+
+Rules:
+- Output valid JSON only
+- No comments
+- No markdown
+- No explanations
+- Root element must be an object
+
+Context:
+{{context}}
+
+User Request:
+{{user_prompt}}
+
+Output:

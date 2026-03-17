@@ -37,8 +37,8 @@ class TokenCounter:
 
         for message in messages:
             total_tokens += self.count_message(
-                role=message.get("role", ""),
-                content=message.get("content", "")
+                role=getattr(message, "role", ""),
+                content=getattr(message, "content", "")
             )
 
         return total_tokens

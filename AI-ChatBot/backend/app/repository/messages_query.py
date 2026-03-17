@@ -1,5 +1,6 @@
 from backend.app.repository.base_query import BaseQuery
 from backend.app.models.messages import Message
+from backend.app.models.files import Files
 from sqlmodel import select
 from uuid import UUID
 from typing import List
