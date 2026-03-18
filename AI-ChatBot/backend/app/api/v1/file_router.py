@@ -6,7 +6,7 @@ from uuid import UUID
 import asyncio, logging
 import traceback
 import mimetypes
-
+import os
 from backend.app.file_generation.mime_type import MIME_TYPES
 from backend.app.core.exceptions import AppException
 from backend.app.api.v1.base_router import create_base_router
@@ -102,12 +102,16 @@ def preview_file(
         )
 
     try:
-        mime_type, _ = mimetypes.guess_type(file.filename)
+        ext = os.path.splitext(file.filename)[1].lower()
 
-        # TEXT FILE PREVIEW
-        if mime_type and mime_type.startswith("text"):
+        text_extensions = [
+            ".txt", ".json", ".md", ".csv",
+            ".py", ".js", ".html", ".css"
+        ]
+
+        if ext in text_extensions:
             with open(file.storage_path, "rb") as f:
-                raw = f.read(2000)
+                raw = f.read(5000)
 
             try:
                 content = raw.decode("utf-8")
@@ -117,22 +121,38 @@ def preview_file(
             return {
                 "file_id": file.id,
                 "filename": file.filename,
-                "preview": content
+                "preview": content,
+                "type": "text"
             }
 
-        # IMAGE / PDF / OTHER VIEWABLE FILES
-        if mime_type in ["application/pdf"] or (mime_type and mime_type.startswith("image")):
+        viewable_extensions = [".pdf", ".jpg", ".jpeg", ".png"]
+
+        if ext in viewable_extensions:
+            mime_type, _ = mimetypes.guess_type(file.filename)
+
             return FileResponse(
                 path=file.storage_path,
-                media_type=mime_type,
+                media_type=mime_type or "application/octet-stream",
                 filename=file.filename
             )
 
-        # FALLBACK
+        unsupported_preview = [
+            ".docx", ".xlsx"
+        ]
+
+        if ext in unsupported_preview:
+            return {
+                "file_id": file.id,
+                "filename": file.filename,
+                "preview": f"Preview not supported for {ext} files. Please download.",
+                "type": "unsupported"
+            }
+
         return {
             "file_id": file.id,
             "filename": file.filename,
-            "preview": "Preview not available for this file type."
+            "preview": "Preview not available for this file type.",
+            "type": "unknown"
         }
 
     except Exception:

@@ -665,10 +665,49 @@ document.addEventListener("DOMContentLoaded", () => {
   newChatBtn.addEventListener("click", openNewChatModal);
 
   userInput.addEventListener("keydown", function (event) {
-    if (event.key === "Enter") {
+    if (event.key === "Enter" && !event.shiftKey) {
       event.preventDefault();
       handleSend();
     }
+  });
+
+  // Character counter
+  const charCounter = document.getElementById("charCounter");
+  const MAX_CHARS = 4000;
+  userInput.addEventListener("input", function () {
+    const len = userInput.value.length;
+    charCounter.textContent = `${len} / ${MAX_CHARS}`;
+    charCounter.classList.toggle("text-red-500", len > MAX_CHARS * 0.9);
+    charCounter.classList.toggle("text-gray-400", len <= MAX_CHARS * 0.9);
+  });
+
+  // Quick prompt: fill input and focus
+  window.useQuickPrompt = function (text) {
+    userInput.value = text;
+    userInput.focus();
+    userInput.dispatchEvent(new Event("input"));
+    // Move cursor to end
+    userInput.setSelectionRange(text.length, text.length);
+  };
+
+  // Search / filter conversations
+  const chatSearch = document.getElementById("chatSearch");
+  chatSearch.addEventListener("input", function () {
+    const query = chatSearch.value.trim().toLowerCase();
+    document.querySelectorAll("#chatList .chat-item").forEach((item) => {
+      const title = item.querySelector("p")?.textContent?.toLowerCase() || "";
+      const group = item.closest(".conv-group");
+      item.style.display = title.includes(query) ? "" : "none";
+    });
+    // Hide group headers with no visible children
+    document.querySelectorAll(".conv-group-header").forEach((header) => {
+      const group = header.nextElementSibling;
+      if (!group) return;
+      const anyVisible = Array.from(group.querySelectorAll(".chat-item")).some(
+        (el) => el.style.display !== "none"
+      );
+      header.style.display = anyVisible ? "" : "none";
+    });
   });
 
   // Close dropdown when clicking outside
@@ -695,43 +734,86 @@ document.addEventListener("DOMContentLoaded", () => {
         return;
       }
 
+      // Group by time
+      const now = new Date();
+      const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      const startOfYesterday = new Date(startOfToday);
+      startOfYesterday.setDate(startOfToday.getDate() - 1);
+
+      const groups = { Today: [], Yesterday: [], Earlier: [] };
+
       data.data.forEach((conv) => {
-        const div = document.createElement("div");
-        div.className =
-          "chat-item relative p-3 rounded-xl hover:bg-blue-50 cursor-pointer transition-all duration-200 group border border-transparent hover:border-blue-200";
-        div.innerHTML = `
-          <div class="pr-8">
-            <p class="text-sm font-semibold text-gray-900 truncate">${escapeHtml(
-              conv.title
-            )}</p>
-          </div>
-
-          <div class="kebab-menu">
-            <button onclick="toggleDropdown(event, '${conv.id}')" class="kebab-btn p-2 hover:bg-blue-100 rounded-lg transition">
-              <svg class="w-4 h-4 text-gray-600" fill="currentColor" viewBox="0 0 24 24">
-                <circle cx="12" cy="5" r="2"></circle>
-                <circle cx="12" cy="12" r="2"></circle>
-                <circle cx="12" cy="19" r="2"></circle>
-              </svg>
-            </button>
-            <div id="dropdown-${conv.id}" class="dropdown-menu">
-              <button onclick="deleteConversation('${conv.id}')" class="w-full text-left px-4 py-2 text-sm text-red-600 hover:bg-red-50 rounded-lg transition flex items-center gap-2">
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path>
-                </svg>
-                Delete
-              </button>
-            </div>
-          </div>
-        `;
-
-        div.onclick = (e) => {
-          if (!e.target.closest(".kebab-menu")) {
-            openConversation(conv.id, div);
-          }
-        };
-        chatListDiv.appendChild(div);
+        const updated = conv.updated_at ? new Date(conv.updated_at) : new Date(0);
+        if (updated >= startOfToday) groups["Today"].push(conv);
+        else if (updated >= startOfYesterday) groups["Yesterday"].push(conv);
+        else groups["Earlier"].push(conv);
       });
+
+      Object.entries(groups).forEach(([label, convs]) => {
+        if (!convs.length) return;
+
+        // Group header
+        const header = document.createElement("p");
+        header.className = "conv-group-header text-xs font-semibold text-gray-400 uppercase tracking-wider px-2 pt-3 pb-1";
+        header.textContent = label;
+        chatListDiv.appendChild(header);
+
+        const groupDiv = document.createElement("div");
+        groupDiv.className = "conv-group space-y-1";
+
+        convs.forEach((conv) => {
+          const div = document.createElement("div");
+          div.className =
+            "chat-item relative p-3 rounded-xl hover:bg-blue-50 cursor-pointer transition-all duration-200 group border border-transparent hover:border-blue-200";
+
+          // Format timestamp
+          const updatedDate = conv.updated_at ? new Date(conv.updated_at) : null;
+          const timeStr = updatedDate
+            ? updatedDate.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+            : "";
+
+          div.innerHTML = `
+            <div class="pr-8">
+              <p class="text-sm font-semibold text-gray-900 truncate">${escapeHtml(conv.title)}</p>
+              ${timeStr ? `<p class="text-xs text-gray-400 mt-0.5">${timeStr}</p>` : ""}
+            </div>
+
+            <div class="kebab-menu">
+              <button onclick="toggleDropdown(event, '${conv.id}')" class="kebab-btn p-2 hover:bg-blue-100 rounded-lg transition">
+                <svg class="w-4 h-4 text-gray-600" fill="currentColor" viewBox="0 0 24 24">
+                  <circle cx="12" cy="5" r="2"></circle>
+                  <circle cx="12" cy="12" r="2"></circle>
+                  <circle cx="12" cy="19" r="2"></circle>
+                </svg>
+              </button>
+              <div id="dropdown-${conv.id}" class="dropdown-menu">
+                <button onclick="renameConversation('${conv.id}')" class="w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-blue-50 rounded-t-lg transition flex items-center gap-2">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z"/>
+                  </svg>
+                  Rename
+                </button>
+                <button onclick="deleteConversation('${conv.id}')" class="w-full text-left px-4 py-2 text-sm text-red-600 hover:bg-red-50 rounded-b-lg transition flex items-center gap-2">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path>
+                  </svg>
+                  Delete
+                </button>
+              </div>
+            </div>
+          `;
+
+          div.onclick = (e) => {
+            if (!e.target.closest(".kebab-menu")) {
+              openConversation(conv.id, div);
+            }
+          };
+          groupDiv.appendChild(div);
+        });
+
+        chatListDiv.appendChild(groupDiv);
+      });
+
     } catch (error) {
       showToast("Failed to load conversations", "error");
       console.error("Error loading conversations:", error);
@@ -751,6 +833,26 @@ document.addEventListener("DOMContentLoaded", () => {
     });
 
     dropdown.classList.toggle("show");
+  };
+
+  /* ---------- RENAME CONVERSATION ---------- */
+  window.renameConversation = function (convId) {
+    // Close dropdown first
+    document.querySelectorAll(".dropdown-menu").forEach((d) => d.classList.remove("show"));
+
+    // Find the current title from the DOM
+    const convItem = document.querySelector(`#dropdown-${convId}`)?.closest(".chat-item");
+    const currentTitle = convItem?.querySelector("p")?.textContent?.trim() || "";
+
+    // Pre-fill modal input and open it
+    const titleInput = document.getElementById("chatTitleInput");
+    titleInput.value = currentTitle;
+    const modal = document.getElementById("newChatModal");
+    modal.dataset.renameId = convId; // mark as rename mode
+    modal.querySelector("h3").textContent = "Rename Conversation";
+    modal.classList.remove("hidden");
+    titleInput.focus();
+    titleInput.select();
   };
 
   /* ---------- DELETE CONVERSATION ---------- */
@@ -798,12 +900,17 @@ document.addEventListener("DOMContentLoaded", () => {
       resetFileState();
       state.activeConversationId = conversationId;
 
-      [...chatListDiv.children].forEach((c) => {
-        c.classList.remove("bg-blue-50", "border-blue-200");
+      // Clear highlight from ALL chat items (they are nested inside group divs now)
+      chatListDiv.querySelectorAll(".chat-item").forEach((c) => {
+        c.classList.remove("bg-blue-100", "border-blue-400", "bg-blue-50", "border-blue-200");
         c.classList.add("border-transparent");
       });
-      el.classList.add("bg-blue-50", "border-blue-200");
-      el.classList.remove("border-transparent");
+
+      // Highlight the active one
+      if (el) {
+        el.classList.add("bg-blue-100", "border-blue-400");
+        el.classList.remove("border-transparent", "bg-blue-50", "border-blue-200");
+      }
 
       const messagesRes = await getMessages(conversationId);
       const filesRes = await getConversationFiles(conversationId);
@@ -1042,9 +1149,37 @@ document.addEventListener("DOMContentLoaded", () => {
   async function handleSend() {
     const text = userInput.value.trim();
 
-    if (!text || !state.activeConversationId) {
-      showToast("Please select or create a conversation first", "warning");
-      return;
+    if (!text) return;
+
+    // ── Auto-create a conversation if none is active (default page state) ──
+    if (!state.activeConversationId) {
+      try {
+        // Derive a short title from the first message (max 40 chars)
+        const autoTitle = text.length > 40 ? text.slice(0, 37).trimEnd() + "…" : text;
+        const data = await createConversation(autoTitle);
+        state.activeConversationId = data?.id || data?.data?.id;
+
+        await loadConversations();
+        console.log("Sending message to:", state.activeConversationId);
+        // Highlight the newly created conversation in the sidebar
+        const newConvElement = Array.from(chatListDiv.children).find(
+          (el) => el.querySelector && el.querySelector("p")?.textContent === autoTitle
+        );
+        if (newConvElement) {
+          chatListDiv.querySelectorAll(".chat-item").forEach((c) => {
+            c.classList.remove("bg-blue-100", "border-blue-400", "bg-blue-50", "border-blue-200");
+            c.classList.add("border-transparent");
+          });
+          newConvElement.classList.add("bg-blue-100", "border-blue-400");
+          newConvElement.classList.remove("border-transparent");
+        }
+
+        showToast("New conversation started", "success");
+      } catch (err) {
+        console.error("Auto-create conversation failed:", err);
+        showToast("Could not start a conversation. Please try again.", "error");
+        return;
+      }
     }
 
     const wantsFileGeneration = generateFileCheckbox?.checked === true;
@@ -1111,7 +1246,7 @@ document.addEventListener("DOMContentLoaded", () => {
         // Reload messages + files for persistence
         await openConversation(
           state.activeConversationId,
-          document.querySelector(".chat-item.bg-blue-50")
+          document.querySelector(".chat-item.bg-blue-100")
         );
 
         return;
@@ -1213,7 +1348,7 @@ document.addEventListener("DOMContentLoaded", () => {
       /* ---------- RELOAD FOR FILE ATTACHMENTS ---------- */
       await openConversation(
         state.activeConversationId,
-        document.querySelector(".chat-item.bg-blue-50")
+        document.querySelector(".chat-item.bg-blue-100")
       );
 
     } catch (err) {
@@ -1370,16 +1505,50 @@ document.addEventListener("DOMContentLoaded", () => {
   window.closeNewChatModal = function () {
     const modal = document.getElementById("newChatModal");
     modal.classList.add("hidden");
+    modal.dataset.renameId = "";
+    modal.querySelector("h3").textContent = "New Conversation";
     document.getElementById("chatTitleInput").value = "";
   };
 
   window.handleNewChatSubmit = async function (event) {
     event.preventDefault();
-    resetFileState();
+    const modal = document.getElementById("newChatModal");
     const title = document.getElementById("chatTitleInput").value.trim();
-
     if (!title) return;
 
+    const renameId = modal.dataset.renameId;
+
+    if (renameId) {
+      // RENAME mode
+      try {
+        await updateConversationTitle(renameId, title); // assumes this API exists
+        showToast("Conversation renamed", "success");
+        closeNewChatModal();
+        await loadConversations();
+        // Re-highlight if it's the active one
+        if (state.activeConversationId === renameId) {
+          const el = document.querySelector(`#chatList .chat-item[data-id="${renameId}"]`) ||
+            Array.from(document.querySelectorAll("#chatList .chat-item")).find(
+              (el) => el.querySelector("p")?.textContent === title
+            );
+          if (el) {
+            chatListDiv.querySelectorAll(".chat-item").forEach((c) => {
+              c.classList.remove("bg-blue-100", "border-blue-400", "bg-blue-50", "border-blue-200");
+              c.classList.add("border-transparent");
+            });
+            el.classList.add("bg-blue-100", "border-blue-400");
+            el.classList.remove("border-transparent");
+          }
+        }
+      } catch (err) {
+        showToast("Failed to rename conversation", "error");
+        console.error(err);
+      }
+      return;
+    }
+
+    // CREATE mode
+    resetFileState();
     try {
       const data = await createConversation(title);
       state.activeConversationId = data.id;
@@ -1390,8 +1559,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
       showToast("Conversation created successfully", "success");
 
-      // Auto-select the new conversation
-      const newConvElement = Array.from(chatListDiv.children).find(
+      const newConvElement = Array.from(chatListDiv.querySelectorAll(".chat-item")).find(
         (el) => el.querySelector("p")?.textContent === title
       );
       if (newConvElement) {
