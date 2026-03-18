@@ -165,6 +165,54 @@
 
 
 document.addEventListener("DOMContentLoaded", () => {
+
+  window.toggleUserPopup = toggleUserPopup;
+  window.handleLogout = handleLogout;
+  window.closeLogoutModal = closeLogoutModal;
+
+  let popupOpen = false;
+
+  function toggleUserPopup() {
+    popupOpen ? closeUserPopup() : openUserPopup();
+  }
+
+  function openUserPopup() {
+    const popup   = document.getElementById('userPopup');
+    const chevron = document.getElementById('userChevron');
+    popup.style.display = 'block';
+    popup.classList.add('visible');
+    chevron.style.transform = 'rotate(180deg)';
+    popupOpen = true;
+    setTimeout(() => document.addEventListener('click', closeOnOutsideClick), 0);
+  }
+
+  function closeUserPopup() {
+    const popup   = document.getElementById('userPopup');
+    const chevron = document.getElementById('userChevron');
+    popup.style.display = 'none';
+    popup.classList.remove('visible');
+    chevron.style.transform = 'rotate(0deg)';
+    popupOpen = false;
+    document.removeEventListener('click', closeOnOutsideClick);
+  }
+
+  function closeOnOutsideClick(e) {
+    const popup = document.getElementById('userPopup');
+    const btn   = document.getElementById('userProfileBtn');
+    if (!popup.contains(e.target) && !btn.contains(e.target)) {
+      closeUserPopup();
+    }
+  }
+
+  function handleLogout() {
+    closeUserPopup();
+    document.getElementById('logoutModal').classList.remove('hidden');
+  }
+
+  function closeLogoutModal() {
+    document.getElementById('logoutModal').classList.add('hidden');
+  }
+
   const state = {
     activeConversationId: null,
     userId: localStorage.getItem("user_id"),
@@ -540,7 +588,16 @@ document.addEventListener("DOMContentLoaded", () => {
     if (!files.length) return;
 
     const container = document.createElement("div");
-    container.className = "mb-2 flex flex-col gap-2";
+    // Match user message alignment: max-w-3xl ml-auto, right-aligned
+    container.style.cssText = `
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 6px;
+      margin-bottom: 6px;
+      padding-right: 52px;
+      max-width: 100%;
+    `;
 
     files.forEach((file) => {
       container.appendChild(createFileCard(file));
@@ -647,9 +704,6 @@ document.addEventListener("DOMContentLoaded", () => {
             <p class="text-sm font-semibold text-gray-900 truncate">${escapeHtml(
               conv.title
             )}</p>
-            <p class="text-xs text-gray-500 truncate mt-1">${
-              conv.last_message ? escapeHtml(conv.last_message) : "No messages yet"
-            }</p>
           </div>
 
           <div class="kebab-menu">
@@ -785,6 +839,21 @@ document.addEventListener("DOMContentLoaded", () => {
       console.error("Error opening conversation:", error);
     }
   }
+
+  // Wait until files are linked to parentMessageId
+  async function waitForFilesToLink(conversationId, parentMessageId) {
+    const MAX_RETRIES = 10;
+    const DELAY = 300; // ms
+    for (let i = 0; i < MAX_RETRIES; i++) {
+      const res = await getConversationFiles(conversationId);
+      const files = res.data || [];
+      if (files.some(f => f.parent_message_id === parentMessageId)) return true;
+      await new Promise(r => setTimeout(r, DELAY));
+    }
+    return false;
+  }
+
+
 
   /* ---------- SEND MESSAGE ---------- */
   // async function handleSend() {
@@ -999,6 +1068,7 @@ document.addEventListener("DOMContentLoaded", () => {
       userMessage?.id ||
       userMessage?.data?.message_id;
 
+      console.log("Parent Message ID:", parentMessageId)
     if (!parentMessageId) {
       showToast("Message sync failed", "error");
       return;
@@ -1063,6 +1133,7 @@ document.addEventListener("DOMContentLoaded", () => {
     try {
       /* ---------- OPTIONAL: WAIT UNTIL FILES READY ---------- */
       if (filesWereUploaded) {
+        // await waitForFilesToLink(state.activeConversationId, parentMessageId);
         try {
           await waitUntilFilesReady(state.activeConversationId);
         } catch {
