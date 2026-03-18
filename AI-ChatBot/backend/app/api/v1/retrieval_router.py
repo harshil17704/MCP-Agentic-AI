@@ -31,5 +31,9 @@ async def retrieve_documents(payload : RetrievalRequest, user : User = Depends(g
     sentence_transformer_embedding = SentenceTransformerEmbedding()
     vector_store = ChromaVectorStore()
     retrieval_services = RetrievalServices(session, chunk_queries = chunk_queries, embedding = sentence_transformer_embedding, vector_store = vector_store)
+    print("RETRIEVE ENDPOINT HIT")
+    print("conversation_id =", payload.conversation_id)
+    print("query =", payload.query)
+
 
     return await retrieval_services.retrieve(payload.query, user.id, payload.conversation_id, payload.top_k)

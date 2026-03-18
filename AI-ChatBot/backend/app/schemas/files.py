@@ -18,6 +18,7 @@ class FileCreate(SQLModel):
     status : Optional[FileStatusEnum] = None
     num_chunks : Optional[int] = None
     processed_at : Optional[datetime] = None
+    parent_message_id: Optional[UUID] = None
 
 # Update File
 
@@ -35,3 +36,4 @@ class FileChunkCountUpdate(SQLModel):
 
 class FileProcessedAtUpdate(SQLModel):
     processed_at: datetime
+

@@ -42,7 +42,7 @@ class ConversationServices(BaseService):
         conversations = self.conversation_queries.get_conversations(user.id, title)
         return self.ok(message = "Conversations Listed Successfully", data = conversations)
 
-    def get_conversation_by_id(self, id : UUID, user_id : UUID):
+    async def get_conversation_by_id(self, id : UUID, user_id : UUID):
         """This is the function for getting the conversation by its ID.
 
         Args:

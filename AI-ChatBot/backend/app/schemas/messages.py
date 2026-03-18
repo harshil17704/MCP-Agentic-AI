@@ -8,3 +8,6 @@ class MessageCreate(SQLModel):
     content: str
     token_count: int
     parent_message_id: Optional[UUID] = None
+
+class UserMessageCreate(SQLModel):
+    content: str

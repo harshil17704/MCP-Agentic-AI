@@ -1,6 +1,6 @@
 from uuid import UUID
 from typing import List, Dict, Any
-
+import logging
 from backend.app.services.base_services import BaseService
 from backend.app.repository.chunk_query import ChunkQuery
 from backend.app.core.vector.store.base_vector_store import BaseVectorStore
@@ -63,7 +63,7 @@ class RetrievalServices(BaseService):
         metadatas = results.get("metadatas", [[]])[0]
 
         if not chunk_ids:
-            return self.not_found(message = "No Relavant Chunks Retrieved")
+            return self.ok(message = "No Relavant Chunks Retrieved", data=[])
 
         chunks = []
         for chunk_id, metadata in zip(chunk_ids, metadatas):
@@ -88,5 +88,21 @@ class RetrievalServices(BaseService):
             }
             for chunk in chunks
         ]
+        print(f"VECTOR QUERY RESULTS = {formatted_results}")
 
         return self.ok(message="Retrieved Successfully", data = formatted_results)
+
+    def build_retrieval_context(self, chunks: list[dict]) -> str:
+        """
+        This is the function for building the context from chunks.
+        """
+        if not chunks:
+            return ""
+
+        context_blocks = []
+        for idx, chunk in enumerate(chunks, start=1):
+            context_blocks.append(
+                f"[Context {idx}]\n{chunk['text']}"
+            )
+
+        return "\n\n".join(context_blocks)

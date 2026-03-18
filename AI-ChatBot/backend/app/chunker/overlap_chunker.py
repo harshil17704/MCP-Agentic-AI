@@ -7,7 +7,7 @@ class OverlapChunker(BaseChunker):
     Splits text into chunks with overlap to preserve context.
     """
 
-    def __init__(self, chunk_size: int = 1000, overlap: int = 200):
+    def __init__(self, chunk_size: int = 600, overlap: int = 80):
         if overlap >= chunk_size:
             raise ValueError("Overlap must be smaller than chunk size")
 

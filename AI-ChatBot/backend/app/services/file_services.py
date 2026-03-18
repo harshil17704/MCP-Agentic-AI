@@ -27,6 +27,17 @@ class FileServices(BaseService):
         self.file_queries = FilesQuery(session)
         self.file_processing_job_queries = FileProcessingJobQuery(session)
 
+    def get_files_by_conversation(self, user_id : UUID, conversation_id : UUID):
+        """This is the function used to fetch the files created filtered by conversation ID.
+
+        Args:
+            user_id (UUID): User ID
+            conversation_id (UUID): Conversation ID
+        """
+        files = self.file_queries.get_list_of_files(user_id, conversation_id)
+        return self.ok(message = "List of Files fetched successfully", data = files)
+
+
     def _reuse_existing_file(
         self, existing_file: Files, conversation_id: UUID) -> Files:
         """
@@ -51,6 +62,7 @@ class FileServices(BaseService):
             status=existing_file.status,
             num_chunks=existing_file.num_chunks,
             processed_at=existing_file.processed_at,
+            parent_message_id=existing_file.parent_message_id
         )
 
         reused_file = self.file_queries.create_file(
@@ -61,7 +73,7 @@ class FileServices(BaseService):
 
         return reused_file
 
-    async def upload_files(self, files : List[UploadFile], user_id : UUID, conversation_id : UUID):
+    async def upload_files(self, files : List[UploadFile], user_id : UUID, conversation_id : UUID, parent_message_id: UUID):
         """
         This is the function usef to upload files into the conversation (i.e. User-Assistant Chat)
 
@@ -69,6 +81,7 @@ class FileServices(BaseService):
             files (List[UploadFile]): Uploaded Files
             user_id (UUID): User ID
             conversation_id (UUID): Conversation ID
+            parent_message_id (UUID): Parent Message ID
         """
         validate_file_count(files)
 
@@ -106,6 +119,7 @@ class FileServices(BaseService):
                 checksum=checksum,
                 status=FileStatusEnum.uploaded,
                 num_chunks=0,
+                parent_message_id=parent_message_id
             )
             created_file = self.file_queries.create_file(new_file, user_id, conversation_id)
 

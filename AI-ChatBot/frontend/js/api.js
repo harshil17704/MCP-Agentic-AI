@@ -49,6 +49,13 @@ async function deleteConversationAPI(conversationId) {
   return res;
 }
 
+async function getConversationFiles(conversationId) {
+  const res = await apiFetch(`/files/${conversationId}`, {
+    method: "GET",
+  });
+  return res;
+}
+
 /* ---------- MESSAGE APIS ---------- */
 
 // GET /message/{conversationId}/user/{userId}
@@ -70,29 +77,38 @@ async function sendMessage(conversationId, content) {
 
 /* ---------- STREAM API ---------- */
 
-// GET /stream/{conversationId}
 async function streamAssistant(conversationId, message, parentMessageId) {
   const token = localStorage.getItem("access_token");
 
-  // Build query string manually
-  let url = `${BASE_URL}/stream/${conversationId}?message=${encodeURIComponent(message)}`;
-
-  if (parentMessageId) {
-    url += `&parent_message_id=${encodeURIComponent(parentMessageId)}`;
-  }
-
-  return await fetch(url, {
+  const res = await fetch(`${BASE_URL}/stream/${conversationId}`, {
+    method: "POST",
     headers: {
+      "Content-Type": "application/json",
       Authorization: `Bearer ${token}`,
     },
+    body: JSON.stringify({
+      message,
+      parent_message_id: parentMessageId,
+    }),
   });
+
+  if (!res.ok) {
+    throw new Error(`Stream failed: ${res.status}`);
+  }
+
+  if (!res.body) {
+    throw new Error("No stream body");
+  }
+
+  return res.body.getReader();
 }
+
 
 
 /* ---------- FILE UPLOAD API ---------- */
 
 // POST /file/upload/{conversationId}
-async function uploadConversationFiles(conversationId, files = []) {
+async function uploadConversationFiles(conversationId, files = [], parentMessageId) {
   if (!files.length) return [];
 
   const token = localStorage.getItem("access_token");
@@ -103,14 +119,16 @@ async function uploadConversationFiles(conversationId, files = []) {
   files.forEach((file) => {
     formData.append("files", file);
   });
+  let url = `${BASE_URL}/files/${conversationId}/upload`;
+  if (parentMessageId) {
+    url += `?parent_message_id=${encodeURIComponent(parentMessageId)}`;
+  }
 
-  const response = await fetch(
-    `${BASE_URL}/files/${conversationId}/upload`,
+  const response = await fetch(url ,
     {
       method: "POST",
       headers: {
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        // ❌ DO NOT set Content-Type manually
       },
       body: formData,
     }
@@ -140,13 +158,159 @@ async function retrieveChunks(conversationId, question) {
     }),
   });
 
-  if (!res.ok) return null;
-
-  const data = await res.json();
-
-  if (data.status !== 200 || !Array.isArray(data.data)) {
+  if (!res.ok) {
+    console.error("Retrieve HTTP error:", res.status);
     return null;
   }
 
-  return data.data; // list of chunks
+  const json = await res.json();
+  console.log("RETRIEVE RESPONSE:", json);
+
+  // THIS IS THE ONLY VALID CHECK
+  if (!Array.isArray(json.data)) {
+    console.error("json.data is not array", json.data);
+    return null;
+  }
+
+  // normalize chunks
+  return json.data.map(chunk => ({
+    text: chunk.text,
+    chunk_id: chunk.chunk_id,
+    file_id: chunk.file_id,
+  }));
+}
+
+
+async function waitUntilFilesReady(
+  conversationId,
+  timeoutMs = 8000,
+  intervalMs = 400
+) {
+  const token = localStorage.getItem("access_token");
+  const start = Date.now();
+
+  while (Date.now() - start < timeoutMs) {
+    const res = await fetch(
+      `${BASE_URL}/conversation/${conversationId}/files/status`,
+      {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      }
+    );
+
+    if (res.ok) {
+      const json = await res.json();
+
+      // backend returns: { ready: boolean, files: [...] }
+      if (json.ready === true) {
+        return true;
+      }
+    }
+
+    // wait before next poll
+    await new Promise(r => setTimeout(r, intervalMs));
+  }
+
+  return false; // timeout
+}
+
+
+async function generateFile(
+  conversationId,
+  prompt,
+  parentMessageId
+) {
+  const token = localStorage.getItem("access_token");
+
+  const res = await fetch(
+    `${BASE_URL}/conversation/${conversationId}/files/generate` +
+      (parentMessageId ? `?parent_message_id=${parentMessageId}` : ""),
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({
+        prompt: prompt,
+      }),
+    }
+  );
+
+  if (!res.ok) {
+    throw new Error(`File generation failed: ${res.status}`);
+  }
+
+  return await res.json();
+}
+
+async function previewGeneratedFile(conversationId, fileId) {
+  const token = localStorage.getItem("access_token");
+
+  const res = await fetch(
+    `${BASE_URL}/files/${conversationId}/${fileId}/preview`,
+    {
+      method: "GET",
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
+    }
+  );
+
+  if (!res.ok) {
+    throw new Error("Failed to preview file");
+  }
+
+  const contentType = res.headers.get("content-type");
+
+  // TEXT (JSON RESPONSE)
+  if (contentType.includes("application/json")) {
+    const data = await res.json();
+    return {
+      type: "text",
+      filename: data.filename,
+      content: data.preview,
+    };
+  }
+
+  // BINARY (IMAGE / PDF)
+  const blob = await res.blob();
+  const url = URL.createObjectURL(blob);
+
+  return {
+    type: "file",
+    contentType,
+    url,
+  };
+}
+
+async function downloadGeneratedFile(conversationId, fileId) {
+  const token = localStorage.getItem("access_token");
+
+  const res = await fetch(
+    `${BASE_URL}/files/${conversationId}/${fileId}/download`,
+    {
+      method: "GET",
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
+    }
+  );
+
+  if (!res.ok) {
+    throw new Error("Failed to download file");
+  }
+
+  const blob = await res.blob();
+  const url = window.URL.createObjectURL(blob);
+
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = "";
+  document.body.appendChild(a);
+  a.click();
+
+  a.remove();
+  window.URL.revokeObjectURL(url);
 }

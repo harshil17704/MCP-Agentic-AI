@@ -1,9 +1,10 @@
-import easyocr
+from google import genai
 from PIL import Image
 import numpy as np
+import io
 
 from backend.app.parser.base_parser import BaseParser
-
+from backend.app.core.config import settings
 
 class ImageParser(BaseParser):
     """
@@ -11,27 +12,29 @@ class ImageParser(BaseParser):
     """
 
     def __init__(self):
-        # Load once (important for performance)
-        self.reader = easyocr.Reader(
-            ["en"],  # language
-            gpu=False  # set True if GPU available
-        )
+        self.client = genai.Client(api_key=settings.GEMINI_API_KEY)
+        self.model = "gemini-2.5-flash"
 
     async def parse(self, file_path: str) -> str:
         # Read image
-        image = Image.open(file_path).convert("RGB")
-        image_np = np.array(image)
+        with open(file_path, "rb") as f:
+            image_bytes = f.read()
 
-        # OCR
-        results = self.reader.readtext(image_np)
+        image = Image.open(io.BytesIO(image_bytes)).convert("RGB")
 
-        # Extract text only
-        texts = [text for _, text, conf in results if conf > 0.3]
+        # 2. Gemini prompt
+        prompt = (
+            "Describe this image in detail so the description can be used "
+            "as contextual knowledge for answering future questions."
+        )
 
-        final_text = " ".join(texts).strip()
+        # 3. Generate description
+        response = self.client.models.generate_content(
+            model=self.model,
+            contents=[prompt, image],
+        )
 
-        # Hard validation
-        if len(final_text) < 10:
-            raise ValueError("EasyOCR produced insufficient text")
+        if not response or not response.text:
+            raise RuntimeError("Gemini returned empty response for image")
 
-        return final_text
+        return response.text.strip()

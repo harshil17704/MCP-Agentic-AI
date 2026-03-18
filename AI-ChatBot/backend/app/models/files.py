@@ -10,12 +10,14 @@ if TYPE_CHECKING:
     from .chunks import Chunks
     from .embeddings import Embeddings
     from .file_processing_job import FileProcessingJob
+    from .messages import Message
 
 
 class FileStatusEnum(str, Enum):
     uploaded = "uploaded"
     processing = "processing"
     ready = "ready"
+    generated = "generated"
 
 
 class Files(SQLModel, table = True):
@@ -25,7 +27,7 @@ class Files(SQLModel, table = True):
 
     user_id : UUID = Field(foreign_key = "user.id", ondelete = "CASCADE")
     conversation_id : UUID = Field(foreign_key = "conversation.id", ondelete = "CASCADE")
-
+    parent_message_id: UUID | None = Field(foreign_key="messages.id", nullable=True)
     filename : str
     stored_filename : str
     extension : str
@@ -41,6 +43,7 @@ class Files(SQLModel, table = True):
     # Relationship
     user : "User" = Relationship(back_populates = "files", sa_relationship_kwargs = {"foreign_keys" : "[Files.user_id]"})
     conversation: "Conversation" = Relationship(back_populates = "files", sa_relationship_kwargs = {"foreign_keys" : "[Files.conversation_id]"})
-    chunks : list["Chunks"] = Relationship(back_populates = "files", sa_relationship_kwargs = {"foreign_keys" : "[Chunks.file_id]"})
-    embeddings : list["Embeddings"] = Relationship(back_populates = "files", sa_relationship_kwargs = {"foreign_keys" : "[Embeddings.file_id]"})
-    file_processing_job : list["FileProcessingJob"] = Relationship(back_populates = "files", sa_relationship_kwargs = {"foreign_keys" : "[FileProcessingJob.file_id]"})
+    chunks : list["Chunks"] = Relationship(back_populates = "files", sa_relationship_kwargs = {"cascade": "all, delete-orphan","foreign_keys" : "[Chunks.file_id]"})
+    embeddings : list["Embeddings"] = Relationship(back_populates = "files", sa_relationship_kwargs = {"cascade": "all, delete-orphan","foreign_keys" : "[Embeddings.file_id]"})
+    file_processing_job : list["FileProcessingJob"] = Relationship(back_populates = "files", sa_relationship_kwargs = {"cascade": "all, delete-orphan","foreign_keys" : "[FileProcessingJob.file_id]"})
+    parent_message: Optional["Message"] = Relationship(back_populates="files")

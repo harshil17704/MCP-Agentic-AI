@@ -6,6 +6,42 @@
     <title>ChatMind - AI Assistant</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <style>
+      .file-dropdown button {
+        transition: background 0.15s ease;
+      }
+
+      /* Generate toggle wrapper */
+      .generate-toggle {
+        display: inline-flex;
+        align-items: center;
+        cursor: pointer;
+      }
+
+      /* Pill button */
+      .generate-pill {
+        padding: 8px 18px;
+        border-radius: 14px;
+        font-weight: 500;
+        font-size: 14px;
+        border: 1.5px solid #5b6cff;
+        color: #5b6cff;
+        background: #ffffff;
+        transition: all 0.2s ease;
+        user-select: none;
+      }
+
+      /* Checked (active) state */
+      .generate-toggle input:checked + .generate-pill {
+        background: linear-gradient(135deg, #5b6cff, #6f7cff);
+        color: #ffffff;
+        box-shadow: 0 4px 12px rgba(91, 108, 255, 0.35);
+      }
+
+      /* Hover effect */
+      .generate-pill:hover {
+        background: rgba(91, 108, 255, 0.08);
+      }
+
       /* Animations */
       @keyframes fadeIn {
         from {
@@ -129,6 +165,27 @@
         background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
       }
 
+      /* User popup styles */
+      #userPopup {
+        transform-origin: bottom center;
+      }
+      #userPopup.visible {
+        animation: popUp 0.18s cubic-bezier(.34,1.4,.64,1) forwards;
+      }
+      .popup-item {
+        width: 100%; display: flex; align-items: center; gap: 10px;
+        padding: 9px 16px; font-size: 13.5px; color: #374151;
+        background: transparent; border: none; cursor: pointer;
+        text-align: left; transition: background 0.12s;
+      }
+      .popup-item:hover { background: #f9fafb; }
+      .popup-item.danger { color: #ef4444; }
+      .popup-item.danger:hover { background: #fff5f5; }
+      @keyframes popUp {
+        from { opacity: 0; transform: scale(0.95) translateY(6px); }
+        to   { opacity: 1; transform: scale(1) translateY(0); }
+      }
+
       /* Message typing animation */
       @keyframes typing {
         0%, 100% {
@@ -184,20 +241,65 @@
         </div>
 
         <!-- User Profile -->
-        <div class="p-4 border-t border-blue-200/50 bg-white/50">
-          <div class="flex items-center gap-3 p-3 rounded-xl hover:bg-blue-50 transition cursor-pointer group">
-            <div class="w-10 h-10 rounded-full bg-gradient-to-br from-blue-400 to-indigo-500 flex items-center justify-center text-white font-semibold shadow-md">
-              U
+        <div class="p-4 border-t border-blue-200/50 bg-white/50 relative">
+
+          <!-- Popup Menu -->
+          <div id="userPopup"
+            class="absolute bottom-full left-4 right-4 mb-2 bg-white rounded-2xl border border-gray-100 overflow-hidden z-50"
+            style="display:none; box-shadow: 0 -4px 6px -1px rgba(0,0,0,0.04), 0 8px 24px rgba(0,0,0,0.12);">
+
+            <!-- User info header -->
+            <div class="px-4 py-3 border-b border-gray-100">
+              <div class="flex items-center gap-3">
+                <div class="w-9 h-9 rounded-full bg-gradient-to-br from-blue-400 to-indigo-500 flex items-center justify-center text-white font-semibold text-sm shadow flex-shrink-0">U</div>
+                <div>
+                  <p class="text-sm font-semibold text-gray-900 leading-tight">User</p>
+                  <p class="text-xs text-gray-400 leading-tight">user@example.com</p>
+                </div>
+              </div>
             </div>
-            <div class="flex-1">
+
+            <!-- Menu items -->
+            <div style="padding: 6px 0;">
+              <button class="popup-item">
+                <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" style="color:#9ca3af;flex-shrink:0;">
+                  <path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/>
+                </svg>
+                Profile
+              </button>
+              <button class="popup-item">
+                <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" style="color:#9ca3af;flex-shrink:0;">
+                  <circle cx="12" cy="12" r="3"/>
+                  <path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06A1.65 1.65 0 004.68 15a1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06A1.65 1.65 0 009 4.68a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06A1.65 1.65 0 0019.4 9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z"/>
+                </svg>
+                Settings
+              </button>
+            </div>
+
+            <div style="height:1px;background:rgba(0,0,0,0.07);margin:0 12px;"></div>
+
+            <div style="padding: 6px 0;">
+              <button class="popup-item danger" onclick="handleLogout()">
+                <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" style="flex-shrink:0;">
+                  <path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/>
+                </svg>
+                Log out
+              </button>
+            </div>
+          </div>
+
+          <!-- Profile Trigger Button -->
+          <button id="userProfileBtn" onclick="toggleUserPopup()"
+            class="w-full flex items-center gap-3 p-3 rounded-xl hover:bg-blue-50 transition-all duration-200 cursor-pointer group">
+            <div class="w-10 h-10 rounded-full bg-gradient-to-br from-blue-400 to-indigo-500 flex items-center justify-center text-white font-semibold shadow-md flex-shrink-0">U</div>
+            <div class="flex-1 text-left">
               <p class="text-sm font-semibold text-gray-900">User</p>
               <p class="text-xs text-gray-500">View Profile</p>
             </div>
-            <svg class="w-5 h-5 text-gray-400 group-hover:text-blue-600 transition" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"></path>
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path>
+            <svg id="userChevron" class="w-4 h-4 text-gray-400 transition-transform duration-200" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18 15l-6-6-6 6"/>
             </svg>
-          </div>
+          </button>
         </div>
       </aside>
 
@@ -274,6 +376,11 @@
                 placeholder="Type your message..."
                 class="flex-1 border-2 border-blue-200 rounded-2xl px-6 py-4 focus:outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-100 transition-all bg-white shadow-sm"
               />
+              <!-- Generate File Toggle -->
+              <label class="generate-toggle">
+                <input type="checkbox" id="generateFileCheckbox" hidden />
+                <span class="generate-pill">Generate</span>
+              </label>
               <button
                 id="sendBtn"
                 class="bg-gradient-to-r from-blue-600 to-indigo-600 text-white p-4 rounded-2xl hover:from-blue-700 hover:to-indigo-700 transition-all duration-300 shadow-lg hover:shadow-xl hover:scale-105 flex items-center justify-center"
@@ -400,11 +507,79 @@
         </div>
       </div>
     </div>
+    <!-- File Preview Modal -->
+    <div id="filePreviewModal"
+        class="fixed inset-0 bg-black/50 hidden items-center justify-center z-50">
+
+      <div class="bg-white w-[700px] max-h-[80vh] rounded-2xl shadow-2xl flex flex-col">
+
+        <!-- Header -->
+        <div class="flex justify-between items-center p-4 border-b">
+          <h2 id="previewTitle" class="text-lg font-semibold text-gray-800">
+            File Preview
+          </h2>
+          <button onclick="closeFilePreviewModal()"
+                  class="text-gray-500 hover:text-red-600 text-xl font-bold">
+            ✕
+          </button>
+        </div>
+
+        <!-- Content -->
+        <div id="previewContent"
+            class="p-4 overflow-y-auto text-sm text-gray-700 whitespace-pre-wrap">
+        </div>
+
+      </div>
+    </div>
+
+    <!-- Logout Confirmation Modal -->
+    <div id="logoutModal" class="fixed inset-0 z-50 hidden">
+      <div class="modal-backdrop absolute inset-0 bg-black/40 backdrop-blur-sm" onclick="closeLogoutModal()"></div>
+      <div class="absolute inset-0 flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl shadow-2xl max-w-sm w-full p-8 relative fade-in">
+
+          <div class="text-center mb-6">
+            <div class="w-16 h-16 bg-gradient-to-br from-red-100 to-red-50 rounded-2xl flex items-center justify-center mx-auto mb-4 shadow ring-4 ring-red-50">
+              <svg class="w-8 h-8 text-red-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4"/>
+                <polyline points="16 17 21 12 16 7"/>
+                <line x1="21" y1="12" x2="9" y2="12"/>
+              </svg>
+            </div>
+            <h3 class="text-xl font-bold text-gray-900 mb-1">Log out?</h3>
+            <p class="text-sm text-gray-500">You'll need to sign in again to access your conversations.</p>
+          </div>
+
+          <div class="flex gap-3">
+            <button onclick="closeLogoutModal()"
+              class="flex-1 px-5 py-3 border-2 border-gray-200 text-gray-700 font-semibold rounded-xl hover:bg-gray-50 transition-all active:scale-95">
+              Cancel
+            </button>
+            <button onclick="confirmLogout()"
+              class="flex-1 px-5 py-3 bg-gradient-to-r from-red-500 to-red-600 text-white font-semibold rounded-xl hover:from-red-600 hover:to-red-700 transition-all shadow-lg active:scale-95">
+              Log out
+            </button>
+          </div>
+
+        </div>
+      </div>
+    </div>
 
     <script src="./js/utils.js"></script>
     <script src="./js/api.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/dompurify@3.0.6/dist/purify.min.js"></script>
     <script src="./js/chat.js"></script>
+    <script>
+      function confirmLogout() {
+        // Clear all auth data from localStorage
+        localStorage.removeItem('user_id');
+        localStorage.removeItem('token');        // remove if you store token
+        localStorage.removeItem('access_token'); // remove if you store this
+
+        // Redirect to login page
+        window.location.href="register_login.html";         // change to your actual login route
+      }
+    </script>
   </body>
 </html>

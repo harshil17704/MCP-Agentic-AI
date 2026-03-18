@@ -31,7 +31,7 @@ class Settings:
 
     # Public Paths - Paths that don't require JWT Authentication
 
-    PUBLIC_PATH: List[str] = ["/login", "/register", "/auth/login", "/auth/register", "/docs", "/openapi.json"]
+    PUBLIC_PATH: List[str] = ["/login", "/register", "/auth/login", "/auth/register", "/docs", "/stream", "/openapi.json", "/conversation/import"]
 
     # ChromaDB Configurations
     CHROMA_COLLECTION_NAME = "uploaded_documents"
@@ -80,5 +80,29 @@ class Settings:
     # Summarization
     SUMMARY_TRIGGER_RATIO = 0.7
 
+    # File Generation - File Format
+    EXPLICIT_KEYWORDS = {
+        "txt": ["txt", "text file", "plain text"],
+        "md": ["md", "markdown"],
+        "json": ["json", "JSON"],
+        "csv": ["csv", "spreadsheet", "table"],
+        "pdf": ["pdf", "report", "document"]
+    }
+
+    INTENT_KEYWORDS = {
+        "report": "pdf",
+        "summary": "md",
+        "documentation": "md",
+        "table": "csv",
+        "dataset": "csv",
+        "data": "json",
+        "config": "json",
+        "logs": "txt",
+        "notes": "txt"
+    }
+
+    DEFAULT_FORMAT = "txt"
+
 
 settings = Settings()
+print(settings.GEMINI_API_KEY)

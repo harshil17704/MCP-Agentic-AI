@@ -165,6 +165,54 @@
 
 
 document.addEventListener("DOMContentLoaded", () => {
+
+  window.toggleUserPopup = toggleUserPopup;
+  window.handleLogout = handleLogout;
+  window.closeLogoutModal = closeLogoutModal;
+
+  let popupOpen = false;
+
+  function toggleUserPopup() {
+    popupOpen ? closeUserPopup() : openUserPopup();
+  }
+
+  function openUserPopup() {
+    const popup   = document.getElementById('userPopup');
+    const chevron = document.getElementById('userChevron');
+    popup.style.display = 'block';
+    popup.classList.add('visible');
+    chevron.style.transform = 'rotate(180deg)';
+    popupOpen = true;
+    setTimeout(() => document.addEventListener('click', closeOnOutsideClick), 0);
+  }
+
+  function closeUserPopup() {
+    const popup   = document.getElementById('userPopup');
+    const chevron = document.getElementById('userChevron');
+    popup.style.display = 'none';
+    popup.classList.remove('visible');
+    chevron.style.transform = 'rotate(0deg)';
+    popupOpen = false;
+    document.removeEventListener('click', closeOnOutsideClick);
+  }
+
+  function closeOnOutsideClick(e) {
+    const popup = document.getElementById('userPopup');
+    const btn   = document.getElementById('userProfileBtn');
+    if (!popup.contains(e.target) && !btn.contains(e.target)) {
+      closeUserPopup();
+    }
+  }
+
+  function handleLogout() {
+    closeUserPopup();
+    document.getElementById('logoutModal').classList.remove('hidden');
+  }
+
+  function closeLogoutModal() {
+    document.getElementById('logoutModal').classList.add('hidden');
+  }
+
   const state = {
     activeConversationId: null,
     userId: localStorage.getItem("user_id"),
@@ -173,6 +221,9 @@ document.addEventListener("DOMContentLoaded", () => {
 
   const messagesDiv = document.getElementById("messages");
   const welcomeMessage = document.getElementById("welcomeMessage");
+  const generateFileCheckbox = document.getElementById("generateFileCheckbox");
+
+
 
   function renderMarkdown(text) {
     const html = marked.parse(text || "");
@@ -213,6 +264,7 @@ document.addEventListener("DOMContentLoaded", () => {
   `;
     messagesDiv.appendChild(div);
     scrollBottom();
+    return div;
   }
 
   function addAIMessage(text = "") {
@@ -306,6 +358,271 @@ document.addEventListener("DOMContentLoaded", () => {
     messagesDiv.scrollTop = messagesDiv.scrollHeight;
   }
 
+  function groupFilesByParent(files) {
+    const map = new Map();
+
+    files.forEach((file) => {
+      if (!file.parent_message_id) return;
+
+      if (!map.has(file.parent_message_id)) {
+        map.set(file.parent_message_id, []);
+      }
+      map.get(file.parent_message_id).push(file);
+    });
+
+    return map;
+  }
+  window.toggleFileMenu = function (event, fileId) {
+    event.stopPropagation();
+
+    // Close other open menus
+    document.querySelectorAll(".file-dropdown").forEach((menu) => {
+      if (menu.id !== `file-menu-${fileId}`) {
+        menu.classList.add("hidden");
+      }
+    });
+
+    const menu = document.getElementById(`file-menu-${fileId}`);
+    if (menu) {
+      menu.classList.toggle("hidden");
+    }
+  };
+  document.addEventListener("click", function () {
+    document.querySelectorAll(".file-dropdown").forEach((menu) => {
+      menu.classList.add("hidden");
+    });
+  });
+
+  function openFilePreviewModal(title, content, contentType = "text") {
+    const modal = document.getElementById("filePreviewModal");
+    const titleEl = document.getElementById("previewTitle");
+    const contentEl = document.getElementById("previewContent");
+
+    titleEl.innerText = title;
+    contentEl.innerHTML = "";
+
+    if (contentType === "text") {
+      contentEl.innerText = content;
+    }
+    else if (contentType.startsWith("image")) {
+      const img = document.createElement("img");
+      img.src = content;
+      img.style.maxWidth = "100%";
+      contentEl.appendChild(img);
+    }
+    else if (contentType === "application/pdf") {
+      const iframe = document.createElement("iframe");
+      iframe.src = content;
+      iframe.style.width = "100%";
+      iframe.style.height = "500px";
+      contentEl.appendChild(iframe);
+    }
+    else {
+      contentEl.innerText = "Preview not supported";
+    }
+
+    modal.classList.remove("hidden");
+    modal.classList.add("flex");
+  }
+
+  window.closeFilePreviewModal = function () {
+    const modal = document.getElementById("filePreviewModal");
+    modal.classList.add("hidden");
+    modal.classList.remove("flex");
+  };
+
+  document.getElementById("filePreviewModal")
+    .addEventListener("click", function (e) {
+      if (e.target.id === "filePreviewModal") {
+        closeFilePreviewModal();
+      }
+    });
+
+
+  window.handleFilePreview = async function (fileId) {
+    try {
+      const conversationId = state.activeConversationId;
+
+      const result = await previewGeneratedFile(conversationId, fileId);
+
+      if (result.type === "text") {
+        openFilePreviewModal(result.filename, result.content, "text");
+      } else {
+        openFilePreviewModal(fileId, result.url, result.contentType);
+      }
+
+    } catch (err) {
+      console.error(err);
+      showToast("Failed to preview file", "error");
+    }
+  };
+
+  window.handleFileDownload = function (fileId) {
+    try {
+      const conversationId = state.activeConversationId;
+      downloadGeneratedFile(conversationId, fileId);
+    } catch (err) {
+      console.error(err);
+      showToast("Failed to download file", "error");
+    }
+  };
+
+
+  function createFileCard(file) {
+    const card = document.createElement("div");
+
+    card.style.cssText = `
+      display: inline-flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-top: 8px;
+      padding: 10px 12px;
+      background: #eef2ff;
+      border: 1px solid #c7d2fe;
+      border-radius: 14px;
+      max-width: 360px;
+      width: fit-content;
+      min-width: 0;
+      box-sizing: border-box;
+      position: relative;
+    `;
+
+    card.innerHTML = `
+      <div style="display:flex;align-items:center;gap:10px;min-width:0;flex:1;">
+        <div style="
+          flex-shrink:0;
+          width:32px;height:32px;
+          background:#c7d2fe;
+          border-radius:8px;
+          display:flex;align-items:center;justify-content:center;
+        ">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none"
+            stroke="#3730a3" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+            <polyline points="14 2 14 8 20 8"/>
+          </svg>
+        </div>
+        <div style="min-width:0;overflow:hidden;">
+          <p style="
+            margin:0;
+            font-size:13px;font-weight:600;
+            color:#3730a3;
+            white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+            max-width:200px;
+          ">${escapeHtml(file.filename)}</p>
+          <p style="margin:2px 0 0;font-size:11px;color:#818cf8;">
+            ${file.extension.toUpperCase()} &bull; ${file.status}
+          </p>
+        </div>
+      </div>
+
+      <div style="position:relative;flex-shrink:0;margin-left:4px;">
+        <button
+          class="file-kebab-btn"
+          onclick="toggleFileMenu(event, '${file.id}')"
+          style="
+            width:28px;height:28px;
+            border:none;background:transparent;cursor:pointer;
+            border-radius:8px;
+            display:flex;align-items:center;justify-content:center;
+            padding:0;
+          "
+          onmouseenter="this.style.background='#c7d2fe'"
+          onmouseleave="this.style.background='transparent'"
+        >
+          <svg width="14" height="14" fill="#4f46e5" viewBox="0 0 24 24">
+            <circle cx="12" cy="5" r="2"/>
+            <circle cx="12" cy="12" r="2"/>
+            <circle cx="12" cy="19" r="2"/>
+          </svg>
+        </button>
+
+        <div
+          id="file-menu-${file.id}"
+          class="file-dropdown hidden"
+          style="
+            position:absolute;right:0;top:32px;
+            width:120px;
+            background:#ffffff;
+            border:1px solid #e0e7ff;
+            border-radius:10px;
+            overflow:hidden;
+            z-index:999;
+          "
+        >
+          <button
+            class="w-full px-4 py-2 text-sm text-left hover:bg-gray-100"
+            onclick="handleFilePreview('${file.id}')"
+            style="
+              width:100%;padding:9px 14px;
+              text-align:left;font-size:13px;
+              color:#3730a3;background:transparent;
+              border:none;cursor:pointer;display:block;
+            "
+            onmouseenter="this.style.background='#eef2ff'"
+            onmouseleave="this.style.background='transparent'"
+          >Preview</button>
+          <div style="height:1px;background:#e0e7ff;"></div>
+          <button
+            class="w-full px-4 py-2 text-sm text-left hover:bg-gray-100"
+            onclick="handleFileDownload('${file.id}')"
+            style="
+              width:100%;padding:9px 14px;
+              text-align:left;font-size:13px;
+              color:#3730a3;background:transparent;
+              border:none;cursor:pointer;display:block;
+            "
+            onmouseenter="this.style.background='#eef2ff'"
+            onmouseleave="this.style.background='transparent'"
+          >Download</button>
+        </div>
+      </div>
+    `;
+
+    return card;
+  }
+
+
+  function renderFilesAboveMessage(messageDiv, files) {
+    if (!files.length) return;
+
+    const container = document.createElement("div");
+    // Match user message alignment: max-w-3xl ml-auto, right-aligned
+    container.style.cssText = `
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 6px;
+      margin-bottom: 6px;
+      padding-right: 52px;
+      max-width: 100%;
+    `;
+
+    files.forEach((file) => {
+      container.appendChild(createFileCard(file));
+    });
+
+    messageDiv.parentNode.insertBefore(container, messageDiv);
+  }
+
+  function renderFilesBelowMessage(messageDiv, files) {
+    if (!files.length) return;
+
+    const container = document.createElement("div");
+    // 52px left padding = 40px avatar + 12px gap, matching the AI bubble indent
+    container.style.cssText = "margin-top:6px; padding-left:52px; display:block; flex-direction:column; gap:8px;";
+
+    files.forEach((file) => {
+      container.appendChild(createFileCard(file));
+    });
+
+    // Insert AFTER messageDiv, not inside it
+    messageDiv.parentNode.insertBefore(container, messageDiv.nextSibling);
+  }
+
+
+
   // async function streamResponse(fetchResponse) {
   //   const reader = fetchResponse.body.getReader();
   //   const decoder = new TextDecoder("utf-8");
@@ -387,9 +704,6 @@ document.addEventListener("DOMContentLoaded", () => {
             <p class="text-sm font-semibold text-gray-900 truncate">${escapeHtml(
               conv.title
             )}</p>
-            <p class="text-xs text-gray-500 truncate mt-1">${
-              conv.last_message ? escapeHtml(conv.last_message) : "No messages yet"
-            }</p>
           </div>
 
           <div class="kebab-menu">
@@ -491,26 +805,55 @@ document.addEventListener("DOMContentLoaded", () => {
       el.classList.add("bg-blue-50", "border-blue-200");
       el.classList.remove("border-transparent");
 
-      const messages = await getMessages(conversationId);
+      const messagesRes = await getMessages(conversationId);
+      const filesRes = await getConversationFiles(conversationId);
+
+      const messages = messagesRes.data || [];
+      const files = filesRes.data || [];
+
+      if (!messages || messages.length === 0) {
+        showWelcomeMessage();
+        return;
+      }
+      const filesByParent = groupFilesByParent(files);
 
       messagesDiv.innerHTML = "";
       hideWelcomeMessage();
 
-      if (!messages.data || messages.data.length === 0) {
-        showWelcomeMessage();
-        return;
-      }
+      messages.forEach((msg) => {
+        let messageDiv;
 
-      messages.data.forEach((msg) => {
-        msg.role === "user"
-          ? addUserMessage(msg.content)
-          : addAIMessage(msg.content);
+        if (msg.role === "user") {
+          messageDiv = addUserMessage(msg.content);
+          const relatedFiles = filesByParent.get(msg.id) || [];
+          renderFilesAboveMessage(messageDiv, relatedFiles);
+        } else {
+          messageDiv = addAIMessage(msg.content);
+          const relatedFiles = filesByParent.get(msg.id) || [];
+          renderFilesBelowMessage(messageDiv, relatedFiles);
+        }
       });
+
     } catch (error) {
       showToast("Failed to load messages", "error");
       console.error("Error opening conversation:", error);
     }
   }
+
+  // Wait until files are linked to parentMessageId
+  async function waitForFilesToLink(conversationId, parentMessageId) {
+    const MAX_RETRIES = 10;
+    const DELAY = 300; // ms
+    for (let i = 0; i < MAX_RETRIES; i++) {
+      const res = await getConversationFiles(conversationId);
+      const files = res.data || [];
+      if (files.some(f => f.parent_message_id === parentMessageId)) return true;
+      await new Promise(r => setTimeout(r, DELAY));
+    }
+    return false;
+  }
+
+
 
   /* ---------- SEND MESSAGE ---------- */
   // async function handleSend() {
@@ -558,107 +901,284 @@ document.addEventListener("DOMContentLoaded", () => {
   //     console.error(err);
   //   }
   // }
+  // ==========================================================
+  // async function handleSend() {
+  //   const text = userInput.value.trim();
+
+  //   if (!text || !state.activeConversationId) {
+  //     if (!state.activeConversationId) {
+  //       showToast("Please select or create a conversation first", "warning");
+  //     }
+  //     return;
+  //   }
+
+  //   // 1️⃣ Show user message instantly
+  //   addUserMessage(text);
+  //   userInput.value = "";
+
+  //   // 2️⃣ Add empty AI message + loader
+  //   addTypingIndicator();
+  //   const aiMessageDiv = addAIMessage("");
+  //   const aiParagraph = aiMessageDiv.querySelector(".ai-response");
+  //   let aiTextSoFar = "";
+  //   // 📎 Upload files first (if any)
+  //   let filesWereUploaded = false;
+  //   if (selectedFiles.length) {
+  //     await uploadConversationFiles(
+  //       state.activeConversationId,
+  //       selectedFiles
+  //     );
+  //     selectedFiles = [];
+  //     renderFilePreview();
+  //     filesWereUploaded = true;
+  //   }
+
+  //   try {
+  //     // 3️⃣ Save user message (DB) — KEEP ORIGINAL TEXT
+  //     const userMessage = await sendMessage(state.activeConversationId, text);
+
+  //     // 🔥 4️⃣ FRONTEND RETRIEVAL (ONLY IF FILES EXIST)
+  //     let finalPrompt = text;
+
+  //     if (filesWereUploaded) {
+  //       try {
+  //         const chunks = await retrieveChunks(
+  //           state.activeConversationId,
+  //           text
+  //         );
+  //         // 🔍 DEBUG LOGS — START
+  //         console.log("📦 Retrieved chunks raw:", chunks);
+
+  //         if (chunks && chunks.length > 0) {
+  //           console.log(`✅ Retrieved ${chunks.length} chunks`);
+  //           chunks.forEach((chunk, index) => {
+  //             console.log(
+  //               `🧩 Chunk ${index + 1}:`,
+  //               chunk.text?.slice(0, 200) // preview first 200 chars
+  //             );
+  //           });
+  //         } else {
+  //           console.log("❌ No chunks retrieved");
+  //         }
+  //         // 🔍 DEBUG LOGS — END
+
+  //         if (chunks && chunks.length > 0) {
+  //           const topChunks = chunks.slice(0, 2);
+  //           const context = topChunks
+  //             .map((chunk, i) => `[Context ${i + 1}]\n${chunk.text}`)
+  //             .join("\n\n");
+
+  //           finalPrompt = `
+  //             You are an AI assistant.
+  //             Answer ONLY using the context below.
+  //             If the answer is not present, say you do not know.
+
+  //             Context:
+  //             ${context}
+
+  //             Question:
+  //             ${text}`.trim();
+
+  //           console.log("📚 Context injected from retrieved chunks");
+  //         } else {
+  //           console.log("ℹ️ No relevant chunks found");
+  //         }
+  //       } catch (err) {
+  //         console.warn("Retrieval failed, falling back to normal prompt", err);
+  //       }
+  //     }
+  //     console.log("🧠 FINAL PROMPT SENT TO AI:\n", finalPrompt);
+
+  //     // 5️⃣ Start streaming fetch (UNCHANGED LOGIC)
+  //     const response = await streamAssistant(
+  //       state.activeConversationId,
+  //       finalPrompt,
+  //       userMessage.data.id
+  //     );
+
+  //     if (!response.ok) {
+  //       removeTypingIndicator();
+  //       addAIMessage("Failed to get AI response");
+  //       return;
+  //     }
+
+  //     const reader = response.body.getReader();
+  //     const decoder = new TextDecoder("utf-8");
+  //     let buffer = "";
+
+  //     while (true) {
+  //       const { value, done } = await reader.read();
+  //       if (done) break;
+
+  //       buffer += decoder.decode(value, { stream: true });
+
+  //       const parts = buffer.split("\n\n");
+  //       buffer = parts.pop();
+
+  //       for (const part of parts) {
+  //         if (part.startsWith("data: ")) {
+  //           const json = JSON.parse(part.replace("data: ", ""));
+  //           if (json.type === "token") {
+  //             aiTextSoFar += json.value;
+  //             aiParagraph.innerHTML = renderMarkdown(aiTextSoFar);
+  //             enhanceCodeBlocks(aiMessageDiv);
+  //             scrollBottom();
+  //           }else if (json.type === "done") {
+  //               removeTypingIndicator(); // stop loader
+  //           }
+  //         }
+  //       }
+  //     }
+  //     // removeTypingIndicator();
+  //     await loadConversations();
+
+  //   } catch (error) {
+  //     console.error("Streaming error:", error);
+  //     removeTypingIndicator();
+  //     showToast("Failed to send message", "error");
+  //   }
+  // }
+
   async function handleSend() {
     const text = userInput.value.trim();
 
     if (!text || !state.activeConversationId) {
-      if (!state.activeConversationId) {
-        showToast("Please select or create a conversation first", "warning");
-      }
+      showToast("Please select or create a conversation first", "warning");
       return;
     }
 
-    // 1️⃣ Show user message instantly
+    const wantsFileGeneration = generateFileCheckbox?.checked === true;
+
+    //RENDER USER MESSAGE IMMEDIATELY
     addUserMessage(text);
     userInput.value = "";
 
-    // 2️⃣ Add empty AI message + loader
+    // SAVE USER MESSAGE (DB)
+    let userMessage;
+    try {
+      userMessage = await sendMessage(state.activeConversationId, text);
+    } catch (err) {
+      console.error(err);
+      showToast("Failed to send message", "error");
+      return;
+    }
+
+    const parentMessageId =
+      userMessage?.data?.id ||
+      userMessage?.id ||
+      userMessage?.data?.message_id;
+
+      console.log("Parent Message ID:", parentMessageId)
+    if (!parentMessageId) {
+      showToast("Message sync failed", "error");
+      return;
+    }
+
+    // UPLOAD FILES (IF ANY) — LINK TO USER MESSAGE
+    const filesWereUploaded = selectedFiles.length > 0;
+
+    if (filesWereUploaded) {
+      try {
+        await uploadConversationFiles(
+          state.activeConversationId,
+          selectedFiles,
+          parentMessageId
+        );
+        selectedFiles = [];
+        renderFilePreview();
+      } catch (err) {
+        console.error(err);
+        showToast("File upload failed", "error");
+        return;
+      }
+    }
+
+    // FILE GENERATION FLOW (NO STREAMING)
+    if (wantsFileGeneration) {
+      generateFileCheckbox.checked = false;
+      addTypingIndicator();
+
+      try {
+        await generateFile(
+          state.activeConversationId,
+          text,
+          parentMessageId
+        );
+
+        // Backend creates assistant message + file
+        removeTypingIndicator();
+
+        // Reload messages + files for persistence
+        await openConversation(
+          state.activeConversationId,
+          document.querySelector(".chat-item.bg-blue-50")
+        );
+
+        return;
+      } catch (err) {
+        console.error(err);
+        removeTypingIndicator();
+        showToast("File generation failed", "error");
+        return;
+      }
+    }
+
+    // NORMAL CHAT FLOW (STREAMING)
     addTypingIndicator();
+
     const aiMessageDiv = addAIMessage("");
     const aiParagraph = aiMessageDiv.querySelector(".ai-response");
     let aiTextSoFar = "";
-    // 📎 Upload files first (if any)
-    let filesWereUploaded = false;
-    if (selectedFiles.length) {
-      await uploadConversationFiles(
-        state.activeConversationId,
-        selectedFiles
-      );
-      selectedFiles = [];
-      renderFilePreview();
-      filesWereUploaded = true;
-    }
 
     try {
-      // 3️⃣ Save user message (DB) — KEEP ORIGINAL TEXT
-      const userMessage = await sendMessage(state.activeConversationId, text);
-
-      // 🔥 4️⃣ FRONTEND RETRIEVAL (ONLY IF FILES EXIST)
-      let finalPrompt = text;
-
+      /* ---------- OPTIONAL: WAIT UNTIL FILES READY ---------- */
       if (filesWereUploaded) {
+        // await waitForFilesToLink(state.activeConversationId, parentMessageId);
         try {
-          const chunks = await retrieveChunks(
-            state.activeConversationId,
-            text
-          );
-          // 🔍 DEBUG LOGS — START
-          console.log("📦 Retrieved chunks raw:", chunks);
-
-          if (chunks && chunks.length > 0) {
-            console.log(`✅ Retrieved ${chunks.length} chunks`);
-            chunks.forEach((chunk, index) => {
-              console.log(
-                `🧩 Chunk ${index + 1}:`,
-                chunk.text?.slice(0, 200) // preview first 200 chars
-              );
-            });
-          } else {
-            console.log("❌ No chunks retrieved");
-          }
-          // 🔍 DEBUG LOGS — END
-
-          if (chunks && chunks.length > 0) {
-            const topChunks = chunks.slice(0, 2);
-            const context = topChunks
-              .map((chunk, i) => `[Context ${i + 1}]\n${chunk.text}`)
-              .join("\n\n");
-
-            finalPrompt = `
-              You are an AI assistant.
-              Answer ONLY using the context below.
-              If the answer is not present, say you do not know.
-
-              Context:
-              ${context}
-
-              Question:
-              ${text}`.trim();
-
-            console.log("📚 Context injected from retrieved chunks");
-          } else {
-            console.log("ℹ️ No relevant chunks found");
-          }
-        } catch (err) {
-          console.warn("Retrieval failed, falling back to normal prompt", err);
+          await waitUntilFilesReady(state.activeConversationId);
+        } catch {
+          console.warn("Files not fully indexed yet, continuing");
         }
       }
-      console.log("🧠 FINAL PROMPT SENT TO AI:\n", finalPrompt);
 
-      // 5️⃣ Start streaming fetch (UNCHANGED LOGIC)
-      const response = await streamAssistant(
-        state.activeConversationId,
-        finalPrompt,
-        userMessage.data.id
-      );
+      /* ---------- OPTIONAL: RETRIEVAL ---------- */
+      let finalPrompt = text;
 
-      if (!response.ok) {
-        removeTypingIndicator();
-        addAIMessage("Failed to get AI response");
-        return;
+      try {
+        const chunks = await retrieveChunks(
+          state.activeConversationId,
+          text
+        );
+
+        if (Array.isArray(chunks) && chunks.length > 0) {
+          const context = chunks
+            .slice(0, 2)
+            .map((c, i) => `[Context ${i + 1}]\n${c.text}`)
+            .join("\n\n");
+
+          finalPrompt = `
+            You are an AI assistant.
+            Answer ONLY using the context below.
+            If the answer is not present, say you do not know.
+
+            Context:
+            ${context}
+
+            Question:
+            ${text}
+          `.trim();
+        }
+      } catch (err) {
+        console.warn("Retrieval failed, using raw prompt");
       }
 
-      const reader = response.body.getReader();
+      /* ---------- STREAM ASSISTANT RESPONSE ---------- */
+      const reader = await streamAssistant(
+        state.activeConversationId,
+        finalPrompt,
+        parentMessageId
+      );
+
       const decoder = new TextDecoder("utf-8");
       let buffer = "";
 
@@ -667,33 +1187,177 @@ document.addEventListener("DOMContentLoaded", () => {
         if (done) break;
 
         buffer += decoder.decode(value, { stream: true });
-
         const parts = buffer.split("\n\n");
         buffer = parts.pop();
 
         for (const part of parts) {
-          if (part.startsWith("data: ")) {
-            const json = JSON.parse(part.replace("data: ", ""));
-            if (json.type === "token") {
-              aiTextSoFar += json.value;
-              aiParagraph.innerHTML = renderMarkdown(aiTextSoFar);
-              enhanceCodeBlocks(aiMessageDiv);
-              scrollBottom();
-            }else if (json.type === "done") {
-                removeTypingIndicator(); // stop loader
-            }
+          if (!part.startsWith("data: ")) continue;
+
+          const json = JSON.parse(part.replace("data: ", ""));
+
+          if (json.type === "token") {
+            aiTextSoFar += json.value;
+            aiParagraph.innerHTML = renderMarkdown(aiTextSoFar);
+            enhanceCodeBlocks(aiMessageDiv);
+            scrollBottom();
+          }
+
+          if (json.type === "done") {
+            removeTypingIndicator();
           }
         }
       }
-      // removeTypingIndicator();
-      await loadConversations();
 
-    } catch (error) {
-      console.error("Streaming error:", error);
       removeTypingIndicator();
-      showToast("Failed to send message", "error");
+
+      /* ---------- RELOAD FOR FILE ATTACHMENTS ---------- */
+      await openConversation(
+        state.activeConversationId,
+        document.querySelector(".chat-item.bg-blue-50")
+      );
+
+    } catch (err) {
+      console.error("Streaming error:", err);
+      removeTypingIndicator();
+      showToast("Failed to get AI response", "error");
     }
   }
+
+
+  // async function handleSend() {
+  //   const text = userInput.value.trim();
+  //   if (!text || !state.activeConversationId) {
+  //     showToast("Please select or create a conversation first", "warning");
+  //     return;
+  //   }
+
+  //   /* 1️⃣ Render user message */
+  //   addUserMessage(text);
+  //   userInput.value = "";
+
+  //   /* 2️⃣ AI placeholder + loader */
+  //   addTypingIndicator();
+  //   let typingStopped = false;
+  //   const stopTyping = () => {
+  //     if (!typingStopped) {
+  //       removeTypingIndicator();
+  //       typingStopped = true;
+  //     }
+  //   };
+
+  //   const aiMessageDiv = addAIMessage("");
+  //   const aiParagraph = aiMessageDiv.querySelector(".ai-response");
+  //   let aiTextSoFar = "";
+
+  //   try {
+  //     /* 3️⃣ Upload files (if any) */
+  //     const filesWereUploaded = selectedFiles.length > 0;
+
+  //     if (filesWereUploaded) {
+  //       await uploadConversationFiles(
+  //         state.activeConversationId,
+  //         selectedFiles
+  //       );
+  //       selectedFiles = [];
+  //       renderFilePreview();
+  //     }
+
+  //     /* 4️⃣ Save user message */
+  //     const userMessage = await sendMessage(
+  //       state.activeConversationId,
+  //       text
+  //     );
+
+  //     const parentMessageId =
+  //       userMessage?.data?.id ||
+  //       userMessage?.id ||
+  //       userMessage?.data?.message_id;
+
+  //     if (!parentMessageId) {
+  //       throw new Error("parentMessageId missing");
+  //     }
+
+  //     /* 5️⃣ ⏳ WAIT UNTIL FILES ARE READY (KEY FIX) */
+  //     if (filesWereUploaded) {
+  //       const ready = await waitUntilFilesReady(
+  //         state.activeConversationId
+  //       );
+
+  //       if (!ready) {
+  //         console.warn("Files not indexed in time, continuing anyway");
+  //       }
+  //     }
+
+  //     /* 6️⃣ Retrieval (now deterministic) */
+  //     let finalPrompt = text;
+
+  //     const chunks = await retrieveChunks(
+  //       state.activeConversationId,
+  //       text
+  //     );
+
+  //     if (Array.isArray(chunks) && chunks.length > 0) {
+  //       const context = chunks
+  //         .slice(0, 2)
+  //         .map((c, i) => `[Context ${i + 1}]\n${c.text}`)
+  //         .join("\n\n");
+
+  //       finalPrompt = `
+  // You are an AI assistant.
+  // Answer ONLY using the context below.
+  // If the answer is not present, say you do not know.
+
+  // Context:
+  // ${context}
+
+  // Question:
+  // ${text}
+  //       `.trim();
+  //     }
+
+  //     /* 7️⃣ Stream AI response (POST-based) */
+  //     const reader = await streamAssistant(
+  //       state.activeConversationId,
+  //       finalPrompt,
+  //       parentMessageId
+  //     );
+
+  //     const decoder = new TextDecoder("utf-8");
+  //     let buffer = "";
+
+  //     while (true) {
+  //       const { value, done } = await reader.read();
+  //       if (done) break;
+
+  //       buffer += decoder.decode(value, { stream: true });
+  //       const parts = buffer.split("\n\n");
+  //       buffer = parts.pop();
+
+  //       for (const part of parts) {
+  //         if (!part.startsWith("data: ")) continue;
+
+  //         const json = JSON.parse(part.replace("data: ", ""));
+  //         if (json.type === "token") {
+  //           aiTextSoFar += json.value;
+  //           aiParagraph.innerHTML = renderMarkdown(aiTextSoFar);
+  //           enhanceCodeBlocks(aiMessageDiv);
+  //           scrollBottom();
+  //         }
+  //         if (json.type === "done") {
+  //           stopTyping();
+  //         }
+  //       }
+  //     }
+
+  //     stopTyping();
+  //     await loadConversations();
+
+  //   } catch (err) {
+  //     console.error("❌ handleSend failed:", err);
+  //     stopTyping();
+  //     showToast("Failed to send message", "error");
+  //   }
+  // }
 
 
   /* ---------- NEW CHAT MODAL ---------- */
@@ -738,11 +1402,6 @@ document.addEventListener("DOMContentLoaded", () => {
       console.error("Error creating conversation:", error);
     }
   };
-  // ===================================================================================================================================================
-  // ===================================================================================================================================================
-  // ===================================================================================================================================================
-  // ===================================================================================================================================================
-  // ===================================================================================================================================================
 
   // ---------- FILE STATE ----------
   let selectedFiles = [];

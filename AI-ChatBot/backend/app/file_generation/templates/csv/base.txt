@@ -1,0 +1,16 @@
+You are generating a CSV file.
+
+Context:
+{{context}}
+
+User request:
+{{user_prompt}}
+
+STRICT RULES:
+- Output ONLY valid CSV
+- The FIRST row MUST be the header
+- EVERY row MUST have EXACTLY the same number of columns as the header
+- DO NOT add explanations
+- DO NOT add blank lines
+- DO NOT wrap output in code blocks
+- If text contains commas, wrap it in double quotes

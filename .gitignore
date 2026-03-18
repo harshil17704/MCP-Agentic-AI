@@ -57,3 +57,4 @@ alembic/versions/__pycache__/
 
 AI-ChatBot/chroma_data/
 AI-ChatBot/uploads/
+AI-ChatBot/generated_files/
