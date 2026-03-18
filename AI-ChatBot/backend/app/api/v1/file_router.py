@@ -42,12 +42,13 @@ def process_file_background(
 
 # Endpoint for creating New Conversation
 @router.post("/{conversation_id}/upload")
-async def upload_files(conversation_id : str, background_tasks : BackgroundTasks, files : List[UploadFile] = File(...), user : User = Depends(get_current_user), session : Session = Depends(get_session)):
+async def upload_files(conversation_id : str, background_tasks : BackgroundTasks, files : List[UploadFile] = File(...), parent_message_id: Optional[str] = None, user : User = Depends(get_current_user), session : Session = Depends(get_session)):
     """This is the function for uploading file to chat.
 
     Args:
         conversation_id (str): Conversation ID
         files (List[UploadFile], optional): List of Uploaded Files.
+        parent_message_id (str): Parent Message ID
         user (User, optional): User Object. Defaults to Depends(get_current_user).
         session (Session, optional): Database Session. Defaults to Depends(get_session).
 
@@ -55,7 +56,7 @@ async def upload_files(conversation_id : str, background_tasks : BackgroundTasks
         Files : Uploaded Files
     """
     file_services = FileServices(session)
-    result = await file_services.upload_files(files, user.id, conversation_id)
+    result = await file_services.upload_files(files, user.id, conversation_id, parent_message_id)
     uploaded_files = result["data"]
 
     for file in uploaded_files:
