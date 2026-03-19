@@ -1,3 +1,5 @@
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
@@ -16,8 +18,17 @@ from backend.app.core.middleware.logger_middleware import LoggingMiddleware
 from backend.app.core.middleware.error_handler import app_exception_handler
 from backend.app.core.exceptions import AppException
 from backend.app.core.config import settings
+from backend.app.core.runtime import AppResources
 
-app = FastAPI(title = settings.APP_NAME, debug = settings.DEBUG)
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    init_db()
+    app.state.resources = AppResources.load()
+    yield
+
+
+app = FastAPI(title = settings.APP_NAME, debug = settings.DEBUG, lifespan=lifespan)
 
 # Add Exception Handler
 app.add_exception_handler(AppException, app_exception_handler)
@@ -45,12 +56,6 @@ app.include_router(message_router)
 app.include_router(streaming_router)
 app.include_router(file_router)
 app.include_router(retrieval_router)
-
-# Startup Events
-@app.on_event("startup")
-def on_startup():
-    init_db()
-
 
 # Root Endpoint
 @app.get("/", tags=["Root"])

@@ -73,7 +73,7 @@ class FileServices(BaseService):
 
         return reused_file
 
-    async def upload_files(self, files : List[UploadFile], user_id : UUID, conversation_id : UUID):
+    async def upload_files(self, files : List[UploadFile], user_id : UUID, conversation_id : UUID, parent_message_id: UUID):
         """
         This is the function usef to upload files into the conversation (i.e. User-Assistant Chat)
 
@@ -81,6 +81,7 @@ class FileServices(BaseService):
             files (List[UploadFile]): Uploaded Files
             user_id (UUID): User ID
             conversation_id (UUID): Conversation ID
+            parent_message_id (UUID): Parent Message ID
         """
         validate_file_count(files)
 
@@ -117,7 +118,8 @@ class FileServices(BaseService):
                 storage_path=storage_path,
                 checksum=checksum,
                 status=FileStatusEnum.uploaded,
-                num_chunks=0
+                num_chunks=0,
+                parent_message_id=parent_message_id
             )
             created_file = self.file_queries.create_file(new_file, user_id, conversation_id)
 
