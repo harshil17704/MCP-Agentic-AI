@@ -1,3 +1,4 @@
+import asyncio
 from typing import List
 from sentence_transformers import SentenceTransformer
 from backend.app.core.embeddings.base_embedding import BaseEmbedding
@@ -19,7 +20,8 @@ class SentenceTransformerEmbedding(BaseEmbedding):
         if not texts:
             return []
 
-        embeddings = self.model.encode(
+        embeddings = await asyncio.to_thread(
+            self.model.encode,
             texts,
             show_progress_bar=False,
             convert_to_numpy=True,

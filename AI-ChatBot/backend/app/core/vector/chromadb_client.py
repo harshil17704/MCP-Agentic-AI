@@ -1,16 +1,19 @@
 import chromadb
-from chromadb.config import Settings
 from backend.app.core.config import settings
 import os
+import logging
+
+
+logger = logging.getLogger(__name__)
 
 class ChromaClient:
     """This is the class used for creating Chroma DB Client to store the vector embeddings of files and images uploaded by the user.
     """
     def __init__(self):
         self.client = chromadb.PersistentClient(path = settings.CHROMA_PERSIST_DIR)
-        print(
-            "[Chroma] Persist dir:",
-            os.path.abspath(settings.CHROMA_PERSIST_DIR)
+        logger.info(
+            "[Chroma] Persist dir: %s",
+            os.path.abspath(settings.CHROMA_PERSIST_DIR),
         )
 
     def get_collection(self, name : str):

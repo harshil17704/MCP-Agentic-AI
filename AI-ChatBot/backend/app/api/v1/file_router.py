@@ -15,22 +15,37 @@ from backend.app.dependencies.db_dependencies import get_session
 from backend.app.services.file_services import FileServices
 from backend.app.repository.file_query import FilesQuery
 from backend.app.models.user import User
-from backend.app.models.files import Files
+from backend.app.models.files import Files, FileStatusEnum
 from backend.app.core.worker.file_processing_worker import FileProcessingWorker
+from backend.app.core.runtime import AppResources, get_app_resources
 
 router = create_base_router(prefix = "/files", tags = ["Files"])
 
 def process_file_background(
     file_id: UUID,
     user_id: UUID,
-    conversation_id: UUID
+    conversation_id: UUID,
+    resources: AppResources,
 ):
+    """
+    This is the background task function that processes the uploaded file without blocking the main thread. It initializes the FileProcessingWorker and runs the file processing logic.
+
+    Args:
+        file_id (UUID): File ID
+        user_id (UUID): User ID
+        conversation_id (UUID): Conversation ID
+        resources (AppResources): Application resources containing dependencies like embedding and vector store.
+    """
     logging.info(f"[BG] Starting background ingestion for file_id={file_id}")
 
     session: Session = next(get_session())
 
     try:
-        worker = FileProcessingWorker(session)
+        worker = FileProcessingWorker(
+            session=session,
+            embedding=resources.embedding,
+            vector_store=resources.vector_store,
+        )
         asyncio.run(worker.process_file(file_id, user_id, conversation_id))
         logging.info(f"[BG] Completed ingestion for file_id={file_id}")
 
@@ -42,7 +57,7 @@ def process_file_background(
 
 # Endpoint for creating New Conversation
 @router.post("/{conversation_id}/upload")
-async def upload_files(conversation_id : str, background_tasks : BackgroundTasks, files : List[UploadFile] = File(...), parent_message_id: Optional[str] = None, user : User = Depends(get_current_user), session : Session = Depends(get_session)):
+async def upload_files(conversation_id : str, background_tasks : BackgroundTasks, files : List[UploadFile] = File(...), parent_message_id: Optional[str] = None, user : User = Depends(get_current_user), session : Session = Depends(get_session), resources: AppResources = Depends(get_app_resources)):
     """This is the function for uploading file to chat.
 
     Args:
@@ -60,7 +75,15 @@ async def upload_files(conversation_id : str, background_tasks : BackgroundTasks
     uploaded_files = result["data"]
 
     for file in uploaded_files:
-        background_tasks.add_task(process_file_background, file.id, user.id, conversation_id)
+        if file.status != FileStatusEnum.uploaded:
+            continue
+        background_tasks.add_task(
+            process_file_background,
+            file.id,
+            user.id,
+            conversation_id,
+            resources,
+        )
     return uploaded_files
 
 # Endpoint for fetching files per conversation
@@ -75,6 +98,37 @@ def get_files(conversation_id : str, user : User = Depends(get_current_user), se
     """
     file_services = FileServices(session)
     return file_services.get_files_by_conversation(user.id, conversation_id)
+
+
+@router.get("/status/{file_id}")
+def get_file_processing_status(
+    file_id: str,
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+):
+    """
+    This is the function used for fetching the file processing status for a conversation.
+
+    Args:
+        file_id (str): File ID
+        user (User, optional): User Object. Defaults to Depends(get_current_user).
+        session (Session, optional): Database Session. Defaults to Depends(get_session).
+    """
+    file = session.get(Files, file_id)
+
+    if not file or file.user_id != user.id:
+        raise AppException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            message="File not found",
+        )
+
+    return {
+        "file_id": file.id,
+        "conversation_id": file.conversation_id,
+        "status": file.status,
+        "ready": file.status == FileStatusEnum.ready,
+        "failed": file.status == FileStatusEnum.failed,
+    }
 
 # Endpoint for Previewing the Generated File
 @router.get("/{conversation_id}/{file_id}/preview")

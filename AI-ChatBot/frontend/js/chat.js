@@ -1,169 +1,3 @@
-// document.addEventListener("DOMContentLoaded", () => {
-//   const state = {
-//     activeConversationId: null,
-//     userId: localStorage.getItem("user_id"),
-//   };
-
-//   const messagesDiv = document.getElementById("messages");
-
-//   function clearMessages() {
-//     messagesDiv.innerHTML = "";
-//   }
-
-//   function addUserMessage(text) {
-//     const div = document.createElement("div");
-//     div.className = "max-w-3xl ml-auto";
-//     div.innerHTML = `
-//     <div class="flex justify-end gap-3">
-//       <div class="bg-indigo-600 text-white p-4 rounded-xl shadow">
-//         <p>${text}</p>
-//       </div>
-//       <div class="w-8 h-8 bg-gray-300 rounded-full"></div>
-//     </div>
-//   `;
-//     messagesDiv.appendChild(div);
-//     scrollBottom();
-//   }
-
-//   function addAIMessage(text = "") {
-//     const div = document.createElement("div");
-//     div.className = "max-w-3xl";
-//     div.innerHTML = `
-//     <div class="flex gap-3">
-//       <div class="w-8 h-8 bg-indigo-600 rounded-full flex items-center justify-center text-white text-sm">AI</div>
-//       <div class="bg-white p-4 rounded-xl shadow">
-//         <p>${text}</p>
-//       </div>
-//       </div>
-//   `;
-//     messagesDiv.appendChild(div);
-//     scrollBottom();
-//     return div;
-//   }
-
-//   function scrollBottom() {
-//     messagesDiv.scrollTop = messagesDiv.scrollHeight;
-//   }
-
-//   async function streamResponse(fetchResponse) {
-//     const reader = fetchResponse.body.getReader();
-//     const decoder = new TextDecoder("utf-8");
-
-//     const aiDiv = addAIMessage("");
-//     const p = aiDiv.querySelector("p");
-
-//     let buffer = "";
-
-//     while (true) {
-//       const { value, done } = await reader.read();
-//       if (done) break;
-
-//       buffer += decoder.decode(value, { stream: true });
-
-//       const parts = buffer.split("\n\n");
-//       buffer = parts.pop();
-
-//       for (const part of parts) {
-//         if (part.startsWith("data: ")) {
-//           const json = JSON.parse(part.replace("data: ", ""));
-//           if (json.type === "token") {
-//             p.innerText += json.value;
-//           }
-//         }
-//       }
-//     }
-//   }
-
-//   const chatListDiv = document.getElementById("chatList");
-//   const userInput = document.getElementById("userInput");
-//   const sendBtn = document.getElementById("sendBtn");
-//   const newChatBtn = document.getElementById("newChatBtn");
-
-//   /* ---------- INIT ---------- */
-//   loadConversations();
-
-//   /* ---------- EVENT BINDINGS ---------- */
-//   sendBtn.addEventListener("click", handleSend);
-//   newChatBtn.addEventListener("click", handleNewChat);
-
-//   userInput.addEventListener("keydown", function (event) {
-//     if (event.key === "Enter") {
-//       event.preventDefault();
-//       handleSend();
-//     }
-//   });
-
-//   /* ---------- LOAD CONVERSATIONS ---------- */
-//   async function loadConversations() {
-//     const data = await getConversations();
-//     chatListDiv.innerHTML = "";
-
-//     data.data.forEach((conv) => {
-//       const div = document.createElement("div");
-//       div.className = "p-3 rounded-lg hover:bg-gray-100 cursor-pointer";
-//       div.innerHTML = `
-//     <p class="text-sm font-medium">${conv.title}</p>
-//     <p class="text-xs text-gray-400 truncate">${conv.last_message || ""}</p>
-//     `;
-
-//       div.onclick = () => openConversation(conv.id, div);
-//       chatListDiv.appendChild(div);
-//     });
-//   }
-
-//   /* ---------- OPEN CONVERSATION ---------- */
-//   async function openConversation(conversationId, el) {
-//     state.activeConversationId = conversationId;
-
-//     [...chatListDiv.children].forEach((c) => c.classList.remove("bg-gray-100"));
-//     el.classList.add("bg-gray-100");
-
-//     const messages = await getMessages(conversationId);
-
-//     clearMessages();
-
-//     messages.data.forEach((msg) => {
-//       msg.role === "user"
-//         ? addUserMessage(msg.content)
-//         : addAIMessage(msg.content);
-//     });
-//   }
-
-//   /* ---------- SEND MESSAGE ---------- */
-//   async function handleSend() {
-//     const text = userInput.value.trim();
-//     if (!text || !state.activeConversationId) return;
-
-//     addUserMessage(text);
-//     userInput.value = "";
-
-//     await sendMessage(state.activeConversationId, text);
-
-//     const streamRes = await streamAssistant(state.activeConversationId);
-
-//     if (!streamRes.ok) {
-//       const err = await streamRes.text();
-//       addAIMessage("Error: " + err);
-//       return;
-//     }
-
-//     await streamResponse(streamRes);
-//   }
-
-//   /* ---------- CREATE NEW CHAT ---------- */
-//   async function handleNewChat() {
-//     const title = prompt("Enter chat title");
-//     if (!title) return;
-
-//     const data = await createConversation(title);
-//     state.activeConversationId = data.id;
-
-//     clearMessages();
-//     loadConversations();
-//   }
-// });
-
-
 document.addEventListener("DOMContentLoaded", () => {
 
   window.toggleUserPopup = toggleUserPopup;
@@ -217,6 +51,7 @@ document.addEventListener("DOMContentLoaded", () => {
     activeConversationId: null,
     userId: localStorage.getItem("user_id"),
   };
+  let isSending = false;
   let conversationIdToDelete = null;
 
   const messagesDiv = document.getElementById("messages");
@@ -470,6 +305,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   function createFileCard(file) {
     const card = document.createElement("div");
+    card.dataset.fileId = file.id;
 
     card.style.cssText = `
       display: inline-flex;
@@ -511,7 +347,7 @@ document.addEventListener("DOMContentLoaded", () => {
             white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
             max-width:200px;
           ">${escapeHtml(file.filename)}</p>
-          <p style="margin:2px 0 0;font-size:11px;color:#818cf8;">
+          <p class="file-status-label" style="margin:2px 0 0;font-size:11px;color:#818cf8;">
             ${file.extension.toUpperCase()} &bull; ${file.status}
           </p>
         </div>
@@ -519,6 +355,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
       <div style="position:relative;flex-shrink:0;margin-left:4px;">
         <button
+          type="button"
           class="file-kebab-btn"
           onclick="toggleFileMenu(event, '${file.id}')"
           style="
@@ -552,6 +389,7 @@ document.addEventListener("DOMContentLoaded", () => {
           "
         >
           <button
+            type="button"
             class="w-full px-4 py-2 text-sm text-left hover:bg-gray-100"
             onclick="handleFilePreview('${file.id}')"
             style="
@@ -565,6 +403,7 @@ document.addEventListener("DOMContentLoaded", () => {
           >Preview</button>
           <div style="height:1px;background:#e0e7ff;"></div>
           <button
+            type="button"
             class="w-full px-4 py-2 text-sm text-left hover:bg-gray-100"
             onclick="handleFileDownload('${file.id}')"
             style="
@@ -581,6 +420,14 @@ document.addEventListener("DOMContentLoaded", () => {
     `;
 
     return card;
+  }
+
+  function updateFileCardStatus(fileId, status) {
+    const label = document.querySelector(`[data-file-id="${fileId}"] .file-status-label`);
+    if (label) {
+      const extension = label.textContent.split("•")[0]?.trim() || "";
+      label.innerHTML = `${extension} &bull; ${status}`;
+    }
   }
 
 
@@ -621,37 +468,6 @@ document.addEventListener("DOMContentLoaded", () => {
     messageDiv.parentNode.insertBefore(container, messageDiv.nextSibling);
   }
 
-
-
-  // async function streamResponse(fetchResponse) {
-  //   const reader = fetchResponse.body.getReader();
-  //   const decoder = new TextDecoder("utf-8");
-
-  //   removeTypingIndicator();
-
-  //   let buffer = "";
-
-  //   while (true) {
-  //     const { value, done } = await reader.read();
-  //     if (done) break;
-
-  //     buffer += decoder.decode(value, { stream: true });
-
-  //     const parts = buffer.split("\n\n");
-  //     buffer = parts.pop();
-
-  //     for (const part of parts) {
-  //       if (part.startsWith("data: ")) {
-  //         const json = JSON.parse(part.replace("data: ", ""));
-  //         if (json.type === "token") {
-  //           p.innerText += json.value;
-  //           scrollBottom();
-  //         }
-  //       }
-  //     }
-  //   }
-  // }
-
   const chatListDiv = document.getElementById("chatList");
   const userInput = document.getElementById("userInput");
   const sendBtn = document.getElementById("sendBtn");
@@ -661,13 +477,13 @@ document.addEventListener("DOMContentLoaded", () => {
   loadConversations();
 
   /* ---------- EVENT BINDINGS ---------- */
-  sendBtn.addEventListener("click", handleSend);
+  sendBtn.addEventListener("click", (event) => handleSend(event));
   newChatBtn.addEventListener("click", openNewChatModal);
 
   userInput.addEventListener("keydown", function (event) {
     if (event.key === "Enter" && !event.shiftKey) {
       event.preventDefault();
-      handleSend();
+      handleSend(event);
     }
   });
 
@@ -960,196 +776,18 @@ document.addEventListener("DOMContentLoaded", () => {
     return false;
   }
 
+  async function handleSend(event) {
+    event?.preventDefault?.();
 
+    if (isSending) {
+      return;
+    }
 
-  /* ---------- SEND MESSAGE ---------- */
-  // async function handleSend() {
-  //   const text = userInput.value.trim();
-
-  //   if (!text || !state.activeConversationId) {
-  //     if (!state.activeConversationId) {
-  //       showToast("Please select or create a conversation first", "warning");
-  //     }
-  //     return;
-  //   }
-
-  //   addUserMessage(text);
-  //   userInput.value = "";
-
-  //   addTypingIndicator();
-
-  //   try {
-  //     // 1️⃣ Save user message (fetch)
-  //     await sendMessage(state.activeConversationId, text);
-
-  //     // 2️⃣ Start SSE (NO await, NO fetch checks)
-  //     const eventSource = streamAssistant(
-  //       state.activeConversationId,
-  //       text
-  //     );
-
-  //     let assistantText = "";
-
-  //     eventSource.onmessage = (event) => {
-  //       assistantText += event.data;
-  //       updateStreamingAIMessage(assistantText);
-  //       scrollBottom();
-  //     };
-
-  //     eventSource.onerror = () => {
-  //       eventSource.close();
-  //       removeTypingIndicator();
-  //       loadConversations();
-  //     };
-
-  //   } catch (err) {
-  //     removeTypingIndicator();
-  //     showToast("Failed to send message", "error");
-  //     console.error(err);
-  //   }
-  // }
-  // ==========================================================
-  // async function handleSend() {
-  //   const text = userInput.value.trim();
-
-  //   if (!text || !state.activeConversationId) {
-  //     if (!state.activeConversationId) {
-  //       showToast("Please select or create a conversation first", "warning");
-  //     }
-  //     return;
-  //   }
-
-  //   // 1️⃣ Show user message instantly
-  //   addUserMessage(text);
-  //   userInput.value = "";
-
-  //   // 2️⃣ Add empty AI message + loader
-  //   addTypingIndicator();
-  //   const aiMessageDiv = addAIMessage("");
-  //   const aiParagraph = aiMessageDiv.querySelector(".ai-response");
-  //   let aiTextSoFar = "";
-  //   // 📎 Upload files first (if any)
-  //   let filesWereUploaded = false;
-  //   if (selectedFiles.length) {
-  //     await uploadConversationFiles(
-  //       state.activeConversationId,
-  //       selectedFiles
-  //     );
-  //     selectedFiles = [];
-  //     renderFilePreview();
-  //     filesWereUploaded = true;
-  //   }
-
-  //   try {
-  //     // 3️⃣ Save user message (DB) — KEEP ORIGINAL TEXT
-  //     const userMessage = await sendMessage(state.activeConversationId, text);
-
-  //     // 🔥 4️⃣ FRONTEND RETRIEVAL (ONLY IF FILES EXIST)
-  //     let finalPrompt = text;
-
-  //     if (filesWereUploaded) {
-  //       try {
-  //         const chunks = await retrieveChunks(
-  //           state.activeConversationId,
-  //           text
-  //         );
-  //         // 🔍 DEBUG LOGS — START
-  //         console.log("📦 Retrieved chunks raw:", chunks);
-
-  //         if (chunks && chunks.length > 0) {
-  //           console.log(`✅ Retrieved ${chunks.length} chunks`);
-  //           chunks.forEach((chunk, index) => {
-  //             console.log(
-  //               `🧩 Chunk ${index + 1}:`,
-  //               chunk.text?.slice(0, 200) // preview first 200 chars
-  //             );
-  //           });
-  //         } else {
-  //           console.log("❌ No chunks retrieved");
-  //         }
-  //         // 🔍 DEBUG LOGS — END
-
-  //         if (chunks && chunks.length > 0) {
-  //           const topChunks = chunks.slice(0, 2);
-  //           const context = topChunks
-  //             .map((chunk, i) => `[Context ${i + 1}]\n${chunk.text}`)
-  //             .join("\n\n");
-
-  //           finalPrompt = `
-  //             You are an AI assistant.
-  //             Answer ONLY using the context below.
-  //             If the answer is not present, say you do not know.
-
-  //             Context:
-  //             ${context}
-
-  //             Question:
-  //             ${text}`.trim();
-
-  //           console.log("📚 Context injected from retrieved chunks");
-  //         } else {
-  //           console.log("ℹ️ No relevant chunks found");
-  //         }
-  //       } catch (err) {
-  //         console.warn("Retrieval failed, falling back to normal prompt", err);
-  //       }
-  //     }
-  //     console.log("🧠 FINAL PROMPT SENT TO AI:\n", finalPrompt);
-
-  //     // 5️⃣ Start streaming fetch (UNCHANGED LOGIC)
-  //     const response = await streamAssistant(
-  //       state.activeConversationId,
-  //       finalPrompt,
-  //       userMessage.data.id
-  //     );
-
-  //     if (!response.ok) {
-  //       removeTypingIndicator();
-  //       addAIMessage("Failed to get AI response");
-  //       return;
-  //     }
-
-  //     const reader = response.body.getReader();
-  //     const decoder = new TextDecoder("utf-8");
-  //     let buffer = "";
-
-  //     while (true) {
-  //       const { value, done } = await reader.read();
-  //       if (done) break;
-
-  //       buffer += decoder.decode(value, { stream: true });
-
-  //       const parts = buffer.split("\n\n");
-  //       buffer = parts.pop();
-
-  //       for (const part of parts) {
-  //         if (part.startsWith("data: ")) {
-  //           const json = JSON.parse(part.replace("data: ", ""));
-  //           if (json.type === "token") {
-  //             aiTextSoFar += json.value;
-  //             aiParagraph.innerHTML = renderMarkdown(aiTextSoFar);
-  //             enhanceCodeBlocks(aiMessageDiv);
-  //             scrollBottom();
-  //           }else if (json.type === "done") {
-  //               removeTypingIndicator(); // stop loader
-  //           }
-  //         }
-  //       }
-  //     }
-  //     // removeTypingIndicator();
-  //     await loadConversations();
-
-  //   } catch (error) {
-  //     console.error("Streaming error:", error);
-  //     removeTypingIndicator();
-  //     showToast("Failed to send message", "error");
-  //   }
-  // }
-
-  async function handleSend() {
     const text = userInput.value.trim();
 
     if (!text) return;
+    isSending = true;
+    sendBtn.disabled = true;
 
     // ── Auto-create a conversation if none is active (default page state) ──
     if (!state.activeConversationId) {
@@ -1178,6 +816,8 @@ document.addEventListener("DOMContentLoaded", () => {
       } catch (err) {
         console.error("Auto-create conversation failed:", err);
         showToast("Could not start a conversation. Please try again.", "error");
+        isSending = false;
+        sendBtn.disabled = false;
         return;
       }
     }
@@ -1185,7 +825,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const wantsFileGeneration = generateFileCheckbox?.checked === true;
 
     //RENDER USER MESSAGE IMMEDIATELY
-    addUserMessage(text);
+    const userMessageDiv = addUserMessage(text);
     userInput.value = "";
 
     // SAVE USER MESSAGE (DB)
@@ -1195,6 +835,8 @@ document.addEventListener("DOMContentLoaded", () => {
     } catch (err) {
       console.error(err);
       showToast("Failed to send message", "error");
+      isSending = false;
+      sendBtn.disabled = false;
       return;
     }
 
@@ -1206,24 +848,30 @@ document.addEventListener("DOMContentLoaded", () => {
       console.log("Parent Message ID:", parentMessageId)
     if (!parentMessageId) {
       showToast("Message sync failed", "error");
+      isSending = false;
+      sendBtn.disabled = false;
       return;
     }
 
     // UPLOAD FILES (IF ANY) — LINK TO USER MESSAGE
     const filesWereUploaded = selectedFiles.length > 0;
+    let uploadedFiles = [];
 
     if (filesWereUploaded) {
       try {
-        await uploadConversationFiles(
+        uploadedFiles = await uploadConversationFiles(
           state.activeConversationId,
           selectedFiles,
           parentMessageId
         );
+        renderFilesAboveMessage(userMessageDiv, uploadedFiles);
         selectedFiles = [];
         renderFilePreview();
       } catch (err) {
         console.error(err);
         showToast("File upload failed", "error");
+        isSending = false;
+        sendBtn.disabled = false;
         return;
       }
     }
@@ -1249,11 +897,15 @@ document.addEventListener("DOMContentLoaded", () => {
           document.querySelector(".chat-item.bg-blue-100")
         );
 
+        isSending = false;
+        sendBtn.disabled = false;
         return;
       } catch (err) {
         console.error(err);
         removeTypingIndicator();
         showToast("File generation failed", "error");
+        isSending = false;
+        sendBtn.disabled = false;
         return;
       }
     }
@@ -1268,11 +920,18 @@ document.addEventListener("DOMContentLoaded", () => {
     try {
       /* ---------- OPTIONAL: WAIT UNTIL FILES READY ---------- */
       if (filesWereUploaded) {
-        // await waitForFilesToLink(state.activeConversationId, parentMessageId);
         try {
-          await waitUntilFilesReady(state.activeConversationId);
+          const statuses = await waitUntilFilesReady(
+            uploadedFiles.map((file) => file.id)
+          );
+          if (!statuses) {
+            showToast("Files are still processing, answering without file context", "warning");
+          } else {
+            statuses.forEach((item) => updateFileCardStatus(item.file_id, item.status));
+          }
         } catch {
-          console.warn("Files not fully indexed yet, continuing");
+          console.warn("Files failed to process, continuing without retrieval");
+          showToast("One or more files failed to process", "warning");
         }
       }
 
@@ -1345,155 +1004,17 @@ document.addEventListener("DOMContentLoaded", () => {
 
       removeTypingIndicator();
 
-      /* ---------- RELOAD FOR FILE ATTACHMENTS ---------- */
-      await openConversation(
-        state.activeConversationId,
-        document.querySelector(".chat-item.bg-blue-100")
-      );
+      await loadConversations();
 
     } catch (err) {
       console.error("Streaming error:", err);
       removeTypingIndicator();
       showToast("Failed to get AI response", "error");
+    } finally {
+      isSending = false;
+      sendBtn.disabled = false;
     }
   }
-
-
-  // async function handleSend() {
-  //   const text = userInput.value.trim();
-  //   if (!text || !state.activeConversationId) {
-  //     showToast("Please select or create a conversation first", "warning");
-  //     return;
-  //   }
-
-  //   /* 1️⃣ Render user message */
-  //   addUserMessage(text);
-  //   userInput.value = "";
-
-  //   /* 2️⃣ AI placeholder + loader */
-  //   addTypingIndicator();
-  //   let typingStopped = false;
-  //   const stopTyping = () => {
-  //     if (!typingStopped) {
-  //       removeTypingIndicator();
-  //       typingStopped = true;
-  //     }
-  //   };
-
-  //   const aiMessageDiv = addAIMessage("");
-  //   const aiParagraph = aiMessageDiv.querySelector(".ai-response");
-  //   let aiTextSoFar = "";
-
-  //   try {
-  //     /* 3️⃣ Upload files (if any) */
-  //     const filesWereUploaded = selectedFiles.length > 0;
-
-  //     if (filesWereUploaded) {
-  //       await uploadConversationFiles(
-  //         state.activeConversationId,
-  //         selectedFiles
-  //       );
-  //       selectedFiles = [];
-  //       renderFilePreview();
-  //     }
-
-  //     /* 4️⃣ Save user message */
-  //     const userMessage = await sendMessage(
-  //       state.activeConversationId,
-  //       text
-  //     );
-
-  //     const parentMessageId =
-  //       userMessage?.data?.id ||
-  //       userMessage?.id ||
-  //       userMessage?.data?.message_id;
-
-  //     if (!parentMessageId) {
-  //       throw new Error("parentMessageId missing");
-  //     }
-
-  //     /* 5️⃣ ⏳ WAIT UNTIL FILES ARE READY (KEY FIX) */
-  //     if (filesWereUploaded) {
-  //       const ready = await waitUntilFilesReady(
-  //         state.activeConversationId
-  //       );
-
-  //       if (!ready) {
-  //         console.warn("Files not indexed in time, continuing anyway");
-  //       }
-  //     }
-
-  //     /* 6️⃣ Retrieval (now deterministic) */
-  //     let finalPrompt = text;
-
-  //     const chunks = await retrieveChunks(
-  //       state.activeConversationId,
-  //       text
-  //     );
-
-  //     if (Array.isArray(chunks) && chunks.length > 0) {
-  //       const context = chunks
-  //         .slice(0, 2)
-  //         .map((c, i) => `[Context ${i + 1}]\n${c.text}`)
-  //         .join("\n\n");
-
-  //       finalPrompt = `
-  // You are an AI assistant.
-  // Answer ONLY using the context below.
-  // If the answer is not present, say you do not know.
-
-  // Context:
-  // ${context}
-
-  // Question:
-  // ${text}
-  //       `.trim();
-  //     }
-
-  //     /* 7️⃣ Stream AI response (POST-based) */
-  //     const reader = await streamAssistant(
-  //       state.activeConversationId,
-  //       finalPrompt,
-  //       parentMessageId
-  //     );
-
-  //     const decoder = new TextDecoder("utf-8");
-  //     let buffer = "";
-
-  //     while (true) {
-  //       const { value, done } = await reader.read();
-  //       if (done) break;
-
-  //       buffer += decoder.decode(value, { stream: true });
-  //       const parts = buffer.split("\n\n");
-  //       buffer = parts.pop();
-
-  //       for (const part of parts) {
-  //         if (!part.startsWith("data: ")) continue;
-
-  //         const json = JSON.parse(part.replace("data: ", ""));
-  //         if (json.type === "token") {
-  //           aiTextSoFar += json.value;
-  //           aiParagraph.innerHTML = renderMarkdown(aiTextSoFar);
-  //           enhanceCodeBlocks(aiMessageDiv);
-  //           scrollBottom();
-  //         }
-  //         if (json.type === "done") {
-  //           stopTyping();
-  //         }
-  //       }
-  //     }
-
-  //     stopTyping();
-  //     await loadConversations();
-
-  //   } catch (err) {
-  //     console.error("❌ handleSend failed:", err);
-  //     stopTyping();
-  //     showToast("Failed to send message", "error");
-  //   }
-  // }
-
 
   /* ---------- NEW CHAT MODAL ---------- */
   function openNewChatModal() {

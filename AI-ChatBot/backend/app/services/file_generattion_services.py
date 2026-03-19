@@ -20,6 +20,7 @@ from backend.app.file_generation.format_resolver import FormatResolver
 from backend.app.file_generation.validators import OutputValidator
 from backend.app.file_generation.mime_type import MIME_TYPES
 from backend.app.core.llm.gemini_client import GeminiClient
+from backend.app.core.config import settings
 from backend.app.models.messages import MessageRole
 from backend.app.schemas.messages import MessageCreate
 from backend.app.core.tokenizer.token_counter import TokenCounter
@@ -33,18 +34,18 @@ class FileGenerationServices(BaseService):
         BaseService: Base service class for common functionality.
     """
 
-    def __init__(self, session):
+    def __init__(self, session, llm_client: GeminiClient):
         self.session = session
 
         self.conversation_services = ConversationServices(session)
         self.message_services = MessageServices(session)
         self.message_queries = MessageQuery(session)
         self.file_queries = FilesQuery(session)
-        self.gemini_client = GeminiClient()
+        self.gemini_client = llm_client
         self.format_resolver = FormatResolver()
         self.context_builder = ContextBuilder(session)
         self.token_counter = TokenCounter()
-        self.output_dir = Path("generated_files")
+        self.output_dir = Path(settings.GENERATED_FILE_PATH)
         self.output_dir.mkdir(exist_ok=True)
 
 

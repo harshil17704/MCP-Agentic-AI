@@ -1,8 +1,14 @@
 from dotenv import load_dotenv
 import os
+from pathlib import Path
 from typing import List
 
 load_dotenv()
+
+PROJECT_ROOT = Path(__file__).resolve().parents[3]
+DEFAULT_RUNTIME_ROOT = Path(
+    os.getenv("APP_RUNTIME_ROOT", str(Path.home() / ".chatmind_runtime"))
+).resolve()
 
 class Settings:
     """
@@ -35,7 +41,14 @@ class Settings:
 
     # ChromaDB Configurations
     CHROMA_COLLECTION_NAME = "uploaded_documents"
-    CHROMA_PERSIST_DIR = "./chroma_data"
+    CHROMA_PERSIST_DIR = str(
+        Path(
+            os.getenv(
+                "CHROMA_PERSIST_DIR",
+                str(DEFAULT_RUNTIME_ROOT / "chroma_data"),
+            )
+        ).resolve()
+    )
 
     # File Validations
     MAX_FILE_SIZE_MB = 7
@@ -53,7 +66,22 @@ class Settings:
     }
 
     # Local Storage of Uploaded Files
-    BASE_FILE_PATH = "uploads"
+    BASE_FILE_PATH = str(
+        Path(
+            os.getenv(
+                "BASE_FILE_PATH",
+                str(DEFAULT_RUNTIME_ROOT / "uploads"),
+            )
+        ).resolve()
+    )
+    GENERATED_FILE_PATH = str(
+        Path(
+            os.getenv(
+                "GENERATED_FILE_PATH",
+                str(DEFAULT_RUNTIME_ROOT / "generated_files"),
+            )
+        ).resolve()
+    )
 
     # Embeddings Provider
     PROVIDER = os.getenv("EMBEDDING_PROVIDER", "fastembed")
@@ -105,4 +133,3 @@ class Settings:
 
 
 settings = Settings()
-print(settings.GEMINI_API_KEY)

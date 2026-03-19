@@ -1,29 +1,35 @@
-from fastapi import Request
-from starlette.middleware.base import BaseHTTPMiddleware
+from starlette.types import ASGIApp, Receive, Scope, Send
 
-class LoggingMiddleware(BaseHTTPMiddleware):
+
+class LoggingMiddleware:
     """
-    Middleware for logging incoming requests and outgoing responses
-
-    Args:
-        BaseHTTPMiddleware: The base HTTP middleware class.
+    Lightweight ASGI logging middleware that preserves streaming responses.
     """
 
-    # Dispatch method to log requests and responses
-    async def dispatch(self, request: Request, call_next):
+    def __init__(self, app: ASGIApp):
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send):
         """
-        Dispatch the request and log the incoming request and outgoing response.
+        This is the middleware function that logs incoming HTTP requests and outgoing responses, while ensuring that streaming responses are not disrupted.
 
         Args:
-            request (Request): The incoming HTTP request.
-            call_next: The next middleware or application in the chain.
-
-        Returns:
-            Response: The HTTP response.
+            scope (Scope): The ASGI scope containing request information.
+            receive (Receive): The ASGI receive function to get incoming messages.
+            send (Send): The ASGI send function to send outgoing messages.
         """
-        method = request.method
-        path = request.url.path
+
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+
+        method = scope.get("method", "")
+        path = scope.get("path", "")
         print(f"Incoming request: {method} {path}")
-        response = await call_next(request)
-        print(f"Outgoing response: {response.status_code}")
-        return response
+
+        async def send_wrapper(message):
+            if message["type"] == "http.response.start":
+                print(f"Outgoing response: {message['status']}")
+            await send(message)
+
+        await self.app(scope, receive, send_wrapper)

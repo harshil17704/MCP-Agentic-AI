@@ -17,6 +17,7 @@ class FileStatusEnum(str, Enum):
     uploaded = "uploaded"
     processing = "processing"
     ready = "ready"
+    failed = "failed"
     generated = "generated"
 
 
