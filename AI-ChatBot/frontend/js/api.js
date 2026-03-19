@@ -142,6 +142,13 @@ async function uploadConversationFiles(conversationId, files = [], parentMessage
   return response.json();
 }
 
+async function getFileStatus(fileId) {
+  const res = await apiFetch(`/files/status/${fileId}`, {
+    method: "GET",
+  });
+  return res;
+}
+
 async function retrieveChunks(conversationId, question) {
   const token = localStorage.getItem("access_token");
 
@@ -182,37 +189,35 @@ async function retrieveChunks(conversationId, question) {
 
 
 async function waitUntilFilesReady(
-  conversationId,
+  fileIds,
   timeoutMs = 8000,
   intervalMs = 400
 ) {
-  const token = localStorage.getItem("access_token");
   const start = Date.now();
 
   while (Date.now() - start < timeoutMs) {
-    const res = await fetch(
-      `${BASE_URL}/conversation/${conversationId}/files/status`,
-      {
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
-      }
+    const statuses = await Promise.all(
+      fileIds.map(async (fileId) => {
+        try {
+          return await getFileStatus(fileId);
+        } catch (error) {
+          return { file_id: fileId, status: "failed", failed: true };
+        }
+      })
     );
 
-    if (res.ok) {
-      const json = await res.json();
-
-      // backend returns: { ready: boolean, files: [...] }
-      if (json.ready === true) {
-        return true;
-      }
+    if (statuses.some((item) => item.failed)) {
+      throw new Error("One or more files failed to process");
     }
 
-    // wait before next poll
+    if (statuses.every((item) => item.ready)) {
+      return statuses;
+    }
+
     await new Promise(r => setTimeout(r, intervalMs));
   }
 
-  return false; // timeout
+  return null;
 }
 
 
