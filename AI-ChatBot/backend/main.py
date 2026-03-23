@@ -12,6 +12,7 @@ from backend.app.api.v1.user_router import router as user_router
 from backend.app.api.v1.streaming_router import router as streaming_router
 from backend.app.api.v1.file_router import router as file_router
 from backend.app.api.v1.retrieval_router import router as retrieval_router
+from backend.app.api.v1.agent_router import router as agent_router
 
 from backend.app.core.middleware.auth_middleware import AuthMiddleware
 from backend.app.core.middleware.logger_middleware import LoggingMiddleware
@@ -56,6 +57,7 @@ app.include_router(message_router)
 app.include_router(streaming_router)
 app.include_router(file_router)
 app.include_router(retrieval_router)
+app.include_router(agent_router)
 
 # Root Endpoint
 @app.get("/", tags=["Root"])
