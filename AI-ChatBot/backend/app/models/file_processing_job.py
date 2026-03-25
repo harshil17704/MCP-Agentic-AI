@@ -14,6 +14,7 @@ class JobStatusEnum(str, Enum):
     queued = "queued"
     running = "running"
     done = "done"
+    failed = "failed"
 
 
 class FileProcessingJob(SQLModel, table = True):

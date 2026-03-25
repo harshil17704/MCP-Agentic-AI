@@ -1,116 +1,16 @@
-# import asyncio
-# import json
-# from uuid import UUID
-# import logging
-# from backend.app.services.base_services import BaseService
-# from backend.app.services.messages_services import MessageServices
-# from backend.app.services.retrieval_services import RetrievalServices
-# from backend.app.services.stm_services import STMManager
-# from backend.app.services.conversation_services import ConversationServices
-# from backend.app.services.memory_retrieval_services import MemoryRetrievalServices
-# from backend.app.schemas.messages import MessageCreate
-# from backend.app.models.messages import MessageRole
-# from backend.app.core.tokenizer.token_counter import TokenCounter
-# from backend.app.core.llm.gemini_client import GeminiClient
-
-
-# class StreamingServices(BaseService):
-#     """
-#     Service class for handling real-time streaming responses.
-#     """
-
-#     def __init__(self, session):
-#         self.session = session
-#         self.message_services = MessageServices(session)
-#         # self.retrieval_services = RetrievalServices(session)
-#         self.stm_services = STMManager(session)
-#         self.conversation_services = ConversationServices(session)
-#         self.memory_retrieval_services = MemoryRetrievalServices(session)
-
-#         self.gemini_client = GeminiClient()
-#         self.token_counter = TokenCounter()
-
-#     def _event(self, event_type, value):
-#         data = json.dumps({"type": event_type, "value": value})
-#         return f"data: {data}\n\n"
-
-#     async def stream_response(self, conversation_id: UUID, user_id: UUID, user_input: str, parent_message_id : UUID):
-#         """
-#         Streams assistant response and persists messages correctly.
-
-#         Args:
-#             conversation_id (UUID): Conversation ID
-#             user_id (UUID): User ID
-#             user_input (str): User query/message
-#             parent_message_id (UUID): Message ID
-#         """
-#         stm_messages = await self.stm_services.get_stm_messages(conversation_id = conversation_id, user_id = user_id)
-
-#         conversation = await self.conversation_services.get_conversation_by_id(id = conversation_id, user_id = user_id)
-
-#         conversation_summary = conversation["data"].summary if conversation else None
-
-#         ltm_memories = await self.memory_retrieval_services.retrieve_relevant_memories(user_id = user_id, query_text = user_input)
-
-#         # file_chunks = await self.retrieval_services.retrieve(query = user_input, user_id = user_id, conversation_id = conversation_id)
-
-#         prompt = ""
-
-#         if ltm_memories:
-#             prompt += "LONG-TERM MEMORY:\n"
-#             for mem in ltm_memories["data"]:
-#                 prompt += f"- {mem.content}\n"
-#             prompt += "\n"
-
-#         if conversation_summary:
-#             prompt += "CONVERSATION SUMMARY:\n"
-#             prompt += conversation_summary + "\n\n"
-
-#         if stm_messages:
-#             prompt += "RECENT CONVERSATION:\n"
-#             for msg in stm_messages:
-#                 prompt += f"{msg.role.upper()}: {msg.content}\n"
-#             prompt += "\n"
-
-#         # if file_chunks:
-#         #     prompt += "REFERENCE DOCUMENTS:\n"
-#         #     prompt += self.retrieval_services.build_retrieval_context(file_chunks["data"])
-#         #     prompt += "\n"
-
-#         prompt += f"USER QUERY:\n{user_input}"
-
-#         full_response = ""
-
-#         async for chunk in self.gemini_client.stream_response(user_input):
-#             full_response += chunk
-#             yield self._event("token", chunk)
-
-#         data = MessageCreate(
-#                 role=MessageRole.ASSISTANT,
-#                 content=full_response,
-#                 token_count=self.token_counter.count_tokens(full_response),
-#                 parent_message_id=parent_message_id
-#             )
-
-#         self.message_services.send_assistant_message(conversation_id, data, user_id)
-
-#         yield self._event("done", None)
-import asyncio
 import json
 from uuid import UUID
 import logging
 
 from backend.app.services.base_services import BaseService
 from backend.app.services.messages_services import MessageServices
-# from backend.app.services.retrieval_services import RetrievalServices
-from backend.app.services.stm_services import STMManager
-from backend.app.services.conversation_services import ConversationServices
-from backend.app.services.memory_retrieval_services import MemoryRetrievalServices
+from backend.app.services.agent_services import AgentServices
 
 from backend.app.schemas.messages import MessageCreate
+from backend.app.schemas.agent import AgentQueryRequest
 from backend.app.models.messages import MessageRole
 from backend.app.core.tokenizer.token_counter import TokenCounter
-from backend.app.core.llm.gemini_client import GeminiClient
+from backend.app.core.runtime import AppResources
 
 
 logger = logging.getLogger(__name__)
@@ -122,14 +22,10 @@ class StreamingServices(BaseService):
     Service class for handling real-time streaming responses.
     """
 
-    def __init__(self, session):
+    def __init__(self, session, resources: AppResources):
         self.session = session
         self.message_services = MessageServices(session)
-        self.stm_services = STMManager(session)
-        self.conversation_services = ConversationServices(session)
-        self.memory_retrieval_services = MemoryRetrievalServices(session)
-
-        self.gemini_client = GeminiClient()
+        self.agent_services = AgentServices(session=session, resources=resources)
         self.token_counter = TokenCounter()
 
     def _event(self, event_type, value):
@@ -142,90 +38,47 @@ class StreamingServices(BaseService):
         user_id: UUID,
         user_input: str,
         parent_message_id: UUID,
+        forced_agent: str | None = None,
     ):
         logger.warning(
             "STREAM START → conversation_id=%s user_id=%s",
             conversation_id,
             user_id,
         )
+        yield self._event(
+            "agent_status",
+            {
+                "active_agent": forced_agent or "general_assistant",
+                "status": "processing",
+                "steps": ["agent_selected"],
+            },
+        )
 
-        # STM
-        try:
-            stm_messages = await self.stm_services.get_stm_messages(
-                conversation_id=conversation_id,
-                user_id=user_id,
-            )
-            logger.warning("STM MESSAGES COUNT → %s", len(stm_messages))
-        except Exception as e:
-            logger.exception("STM FETCH FAILED")
-            stm_messages = []
+        request_context = {
+            "conversation_id": str(conversation_id),
+        }
+        if forced_agent:
+            request_context["agent_name"] = forced_agent
 
-        # Conversation + summary
-        try:
-            conversation = await self.conversation_services.get_conversation_by_id(
-                id=conversation_id,
-                user_id=user_id,
-            )
-            logger.warning("CONVERSATION FETCHED → %s", bool(conversation))
-        except Exception:
-            logger.exception("CONVERSATION FETCH FAILED")
-            conversation = None
+        agent_response = await self.agent_services.query_agent(
+            payload=AgentQueryRequest(
+                query=user_input,
+                context=request_context,
+            ),
+            user_id=user_id,
+        )
+        data = agent_response.get("data", {}) if isinstance(agent_response, dict) else {}
+        full_response = data.get("response", "") or ""
+        agent_status = data.get("agent_status", {})
+        metadata = data.get("metadata", {}) or {}
 
-        try:
-            conversation_summary = (
-                conversation["data"].summary if conversation else None
-            )
-            logger.warning(
-                "SUMMARY PRESENT → %s",
-                bool(conversation_summary),
-            )
-        except Exception:
-            logger.exception("SUMMARY ACCESS FAILED")
-            conversation_summary = None
+        yield self._event("agent_status", agent_status)
 
-        # LTM
-        try:
-            ltm_memories = await self.memory_retrieval_services.retrieve_relevant_memories(
-                user_id=user_id,
-                query_text=user_input,
-            )
-            count = len(ltm_memories["data"]) if ltm_memories else 0
-            logger.warning("LTM MEMORIES COUNT → %s", count)
-        except Exception:
-            logger.exception("LTM RETRIEVAL FAILED")
-            ltm_memories = None
-
-        # Prompt building
-        prompt = ""
-
-        if ltm_memories and ltm_memories.get("data"):
-            prompt += "LONG-TERM MEMORY:\n"
-            for mem in ltm_memories["data"]:
-                prompt += f"- {mem.content}\n"
-            prompt += "\n"
-
-        if conversation_summary:
-            prompt += "CONVERSATION SUMMARY:\n"
-            prompt += conversation_summary + "\n\n"
-
-        if stm_messages:
-            prompt += "RECENT CONVERSATION:\n"
-            for msg in stm_messages:
-                prompt += f"{msg.role.upper()}: {msg.content}\n"
-            prompt += "\n"
-
-        prompt += f"USER QUERY:\n{user_input}"
-
-        logger.warning("FINAL PROMPT ↓↓↓\n%s\n↑↑↑ END PROMPT", prompt)
-
-        # Gemini streaming
-        full_response = ""
-
-        logger.warning("SENDING PROMPT TO GEMINI")
-
-        async for chunk in self.gemini_client.stream_response(prompt):
-            full_response += chunk
-            yield self._event("token", chunk)
+        # Stream by token-like chunks to keep real-time UX while using AgentServices.
+        chunks = full_response.split(" ")
+        for idx, chunk in enumerate(chunks):
+            suffix = " " if idx < len(chunks) - 1 else ""
+            yield self._event("token", f"{chunk}{suffix}")
 
         logger.warning(
             "STREAM COMPLETE → RESPONSE TOKENS=%s",
@@ -250,4 +103,13 @@ class StreamingServices(BaseService):
         except Exception:
             logger.exception("FAILED TO SAVE ASSISTANT MESSAGE")
 
-        yield self._event("done", None)
+        mention_suggestions = metadata.get("mention_suggestions", [])
+        yield self._event(
+            "done",
+            {
+                "active_agent": agent_status.get("active_agent"),
+                "status": agent_status.get("status", "completed"),
+                "steps": agent_status.get("steps", []),
+                "agent_suggestions": mention_suggestions if isinstance(mention_suggestions, list) else [],
+            },
+        )

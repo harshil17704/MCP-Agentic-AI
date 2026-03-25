@@ -18,7 +18,12 @@ class FileProcessingWorker:
     This should be called using FastAPI BackgroundTasks.
     """
 
-    def __init__(self, session):
+    def __init__(
+        self,
+        session,
+        embedding: SentenceTransformerEmbedding,
+        vector_store: ChromaVectorStore,
+    ):
         self.session = session
 
         self.file_queries = FilesQuery(session)
@@ -28,8 +33,8 @@ class FileProcessingWorker:
 
         self.parser_registry = ParserRegistry()
         self.chunker = OverlapChunker()
-        self.embedding = SentenceTransformerEmbedding()
-        self.vector_store = ChromaVectorStore()
+        self.embedding = embedding
+        self.vector_store = vector_store
 
         self.ingestion_service = IngestionService(
             file_queries = self.file_queries,
@@ -78,5 +83,17 @@ class FileProcessingWorker:
             logging.info(f"[Worker] Ingestion completed for file_id={file_id}")
 
         except Exception as e:
+            self.file_queries.update_file_status(
+                FileStatusEnum.failed, file_id, user_id, conversation_id
+            )
+
+            jobs = self.file_processing_job_queries.get_job_by_file_id(
+                file_id, user_id, conversation_id
+            )
+            if jobs:
+                job = jobs[-1]
+                self.file_processing_job_queries.update_job_status(
+                    JobStatusEnum.failed, job.id, user_id, conversation_id, file_id
+                )
             logging.error(f"[Worker] Failed for file_id={file_id}: {str(e)}")
             raise

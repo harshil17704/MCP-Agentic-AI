@@ -15,6 +15,7 @@ from backend.app.services.export_conversation_services import ExportConversation
 from backend.app.services.import_conversation_services import ImportConversationServices
 from backend.app.services.file_generattion_services import FileGenerationServices
 from backend.app.models.files import Files, FileStatusEnum
+from backend.app.core.runtime import AppResources, get_app_resources
 
 router = create_base_router(prefix="/conversation", tags=["Conversation"])
 
@@ -119,7 +120,7 @@ async def import_conversation(payload: dict, user : User = Depends(get_current_u
 
 # Endpoint for file generation
 @router.post("/{conversation_id}/files/generate")
-async def generate_file(conversation_id: str, payload: dict,parent_message_id: Optional[str] = None, user : User = Depends(get_current_user), session : Session = Depends(get_session)):
+async def generate_file(conversation_id: str, payload: dict,parent_message_id: Optional[str] = None, user : User = Depends(get_current_user), session : Session = Depends(get_session), resources: AppResources = Depends(get_app_resources)):
     """This is the function used for generating file.
 
     Args:
@@ -132,7 +133,10 @@ async def generate_file(conversation_id: str, payload: dict,parent_message_id: O
     if "prompt" not in payload:
         raise AppException(status_code=400, message="Prompt is required")
 
-    file_generation_services = FileGenerationServices(session)
+    file_generation_services = FileGenerationServices(
+        session,
+        llm_client=resources.llm_client,
+    )
 
     try:
         result = await file_generation_services.generate_file(conversation_id = conversation_id, user_id = user.id, user_prompt = payload["prompt"], parent_message_id = parent_message_id)
@@ -148,6 +152,15 @@ def get_file_status(
     user: User = Depends(get_current_user),
     session: Session = Depends(get_session),
 ):
+    """
+    This is the function used for fetching the file processing status for a conversation.
+
+    Args:
+        conversation_id (str): Conversation ID
+        user (User, optional): User Object. Defaults to Depends(get_current_user).
+        session (Session, optional): Database Session. Defaults to Depends(get_session).
+    """
+
     files = session.exec(
         select(Files).where(
             Files.conversation_id == conversation_id,
@@ -155,8 +168,23 @@ def get_file_status(
         )
     ).all()
 
+    if not files:
+        return {
+            "ready": True,
+            "failed": False,
+            "processing": False,
+            "files": [],
+        }
+
+    statuses = [f.status for f in files]
+
     return {
-        "ready": all(f.status == FileStatusEnum.ready for f in files),
+        "ready": all(status == FileStatusEnum.ready for status in statuses),
+        "failed": any(status == FileStatusEnum.failed for status in statuses),
+        "processing": any(
+            status in (FileStatusEnum.uploaded, FileStatusEnum.processing)
+            for status in statuses
+        ),
         "files": [
             {"file_id": f.id, "status": f.status}
             for f in files

@@ -41,6 +41,14 @@ async function createConversation(title) {
   return res;
 }
 
+async function updateConversationTitle(conversationId, title) {
+  const res = await apiFetch(`/conversation/${conversationId}`, {
+    method: "PUT",
+    body: JSON.stringify({ title }),
+  });
+  return res;
+}
+
 // DELETE /conversation/{conversationId}
 async function deleteConversationAPI(conversationId) {
   const res = await apiFetch(`/conversation/${conversationId}`, {
@@ -75,10 +83,56 @@ async function sendMessage(conversationId, content) {
   return res;
 }
 
+async function queryAgent(conversationId, query, forcedAgent = null) {
+  const payload = {
+    query,
+    context: {
+      conversation_id: conversationId,
+    },
+  };
+  if (forcedAgent) {
+    payload.context.agent_name = forcedAgent;
+  }
+
+  const res = await apiFetch("/agent/query", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+  return res;
+}
+
+async function getAgentSuggestions(query = "", limit = 6) {
+  const normalizedLimit = Math.max(1, Math.min(6, Number(limit) || 6));
+  const encodedQuery = encodeURIComponent(query || "");
+  const endpoint = `/agent/suggestions?query=${encodedQuery}&limit=${normalizedLimit}`;
+
+  try {
+    const res = await apiFetch(endpoint, { method: "GET" });
+    const data = res?.data ?? res;
+    if (Array.isArray(data)) {
+      return data.slice(0, normalizedLimit);
+    }
+    if (Array.isArray(data?.suggestions)) {
+      return data.suggestions.slice(0, normalizedLimit);
+    }
+  } catch (_) {
+    return [];
+  }
+
+  return [];
+}
+
 /* ---------- STREAM API ---------- */
 
-async function streamAssistant(conversationId, message, parentMessageId) {
+async function streamAssistant(conversationId, message, parentMessageId, forcedAgent = null) {
   const token = localStorage.getItem("access_token");
+  const payload = {
+    message,
+    parent_message_id: parentMessageId,
+  };
+  if (forcedAgent) {
+    payload.agent_name = forcedAgent;
+  }
 
   const res = await fetch(`${BASE_URL}/stream/${conversationId}`, {
     method: "POST",
@@ -86,10 +140,7 @@ async function streamAssistant(conversationId, message, parentMessageId) {
       "Content-Type": "application/json",
       Authorization: `Bearer ${token}`,
     },
-    body: JSON.stringify({
-      message,
-      parent_message_id: parentMessageId,
-    }),
+    body: JSON.stringify(payload),
   });
 
   if (!res.ok) {
@@ -142,6 +193,13 @@ async function uploadConversationFiles(conversationId, files = [], parentMessage
   return response.json();
 }
 
+async function getFileStatus(fileId) {
+  const res = await apiFetch(`/files/status/${fileId}`, {
+    method: "GET",
+  });
+  return res;
+}
+
 async function retrieveChunks(conversationId, question) {
   const token = localStorage.getItem("access_token");
 
@@ -182,37 +240,35 @@ async function retrieveChunks(conversationId, question) {
 
 
 async function waitUntilFilesReady(
-  conversationId,
+  fileIds,
   timeoutMs = 8000,
   intervalMs = 400
 ) {
-  const token = localStorage.getItem("access_token");
   const start = Date.now();
 
   while (Date.now() - start < timeoutMs) {
-    const res = await fetch(
-      `${BASE_URL}/conversation/${conversationId}/files/status`,
-      {
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
-      }
+    const statuses = await Promise.all(
+      fileIds.map(async (fileId) => {
+        try {
+          return await getFileStatus(fileId);
+        } catch (error) {
+          return { file_id: fileId, status: "failed", failed: true };
+        }
+      })
     );
 
-    if (res.ok) {
-      const json = await res.json();
-
-      // backend returns: { ready: boolean, files: [...] }
-      if (json.ready === true) {
-        return true;
-      }
+    if (statuses.some((item) => item.failed)) {
+      throw new Error("One or more files failed to process");
     }
 
-    // wait before next poll
+    if (statuses.every((item) => item.ready)) {
+      return statuses;
+    }
+
     await new Promise(r => setTimeout(r, intervalMs));
   }
 
-  return false; // timeout
+  return null;
 }
 
 
