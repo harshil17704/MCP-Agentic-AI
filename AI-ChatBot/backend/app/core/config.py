@@ -96,7 +96,7 @@ class Settings:
     # OLLAMA_BASE_URL = os.getenv("OLLAMA_BASE_URL", "http://localhost:11434")
 
     # HuggingFace Summarizer
-    SUMMERIZER_MODEL_NAME = os.getenv("SUMMARIZER_MODEL_NAME")
+    SUMMERIZER_MODEL_NAME = os.getenv("SUMMERIZER_MODEL_NAME")
 
     # STM
     STM_MESSAGE_LIMIT = 15

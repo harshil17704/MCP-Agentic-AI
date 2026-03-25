@@ -4,14 +4,18 @@ from sentence_transformers import SentenceTransformer
 from backend.app.core.embeddings.base_embedding import BaseEmbedding
 from backend.app.core.config import settings
 
+
 class SentenceTransformerEmbedding(BaseEmbedding):
     """
     Sentence Transformer based embedding generator.
     """
+    _model_cache: dict[str, SentenceTransformer] = {}
 
     def __init__(self):
         self.model_name = settings.EMBEDDING_MODEL
-        self.model = SentenceTransformer(self.model_name)
+        if self.model_name not in self._model_cache:
+            self._model_cache[self.model_name] = SentenceTransformer(self.model_name)
+        self.model = self._model_cache[self.model_name]
 
     async def embed(self, texts: List[str]) -> List[List[float]]:
         """
