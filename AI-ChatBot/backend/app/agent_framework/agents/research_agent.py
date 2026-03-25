@@ -178,6 +178,13 @@ class ResearchAgent(BaseAgent):
             Dict[str, Any]: Response payload.
         """
         supplied_results = context.get("web_results")
+        tools_used = []
+        if context.get("stm_messages") or context.get("ltm_memories"):
+            tools_used.append("memory")
+        if supplied_results is not None:
+            tools_used.append("web_results_context")
+        else:
+            tools_used.append("tavily_search")
         if isinstance(supplied_results, list):
             results = supplied_results
             search_error = None
@@ -194,13 +201,24 @@ class ResearchAgent(BaseAgent):
                 f"- {item.get('title', 'Result')}: {item.get('snippet', '')}"
                 for item in results
             )
+            context_block = self.build_context_block(context=context)
             prompt = (
-                "Summarize the following research snippets into a concise answer "
-                "for the user. Mention uncertainty where needed.\n\n"
+                "System Role: You are ResearchAgent.\n"
+                "Constraints: Summarize evidence, avoid unsupported claims, "
+                "and mention uncertainty where needed.\n\n"
+            )
+            if context_block:
+                prompt += f"{context_block}\n\n"
+            prompt += (
                 f"User Query: {query}\n\n"
                 f"Snippets:\n{snippets}"
             )
-            response_text = await self.generate_llm_response(prompt)
+            try:
+                response_text = await self.generate_llm_response(prompt)
+            except Exception:
+                response_text = (
+                    "I could not synthesize the research snippets due to an internal error."
+                )
         else:
             if search_error and search_error.get("error_type") in {
                 "empty_results",
@@ -217,11 +235,12 @@ class ResearchAgent(BaseAgent):
 
         return {
             "agent": self.name,
-            "response": response_text,
+            "response": self.format_agent_output(response_text),
             "metadata": {
                 "type": "research",
                 "result_count": len(results),
                 "sources": [item.get("url", "") for item in results if item.get("url")],
                 "search_error": search_error,
+                "tools_used": tools_used,
             },
         }

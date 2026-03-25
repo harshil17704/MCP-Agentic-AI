@@ -1,5 +1,5 @@
 from threading import RLock
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 
 
 class AgentStateManager:
@@ -30,6 +30,7 @@ class AgentStateManager:
                     "history": [],
                     "current_agent": None,
                     "context": {},
+                    "last_status": None,
                 }
             return self._state[state_key]
 
@@ -98,6 +99,44 @@ class AgentStateManager:
         """
         state = self.get_state(state_key)
         return state["history"]
+
+    def get_context(self, state_key: str) -> Dict[str, Any]:
+        """
+        Get merged context for state key.
+
+        Args:
+            state_key (str): User/session scoped key.
+
+        Returns:
+            Dict[str, Any]: Stored context payload.
+        """
+        state = self.get_state(state_key)
+        return state["context"]
+
+    def get_current_agent(self, state_key: str) -> Optional[str]:
+        """
+        Get current active agent for a state key.
+
+        Args:
+            state_key (str): User/session scoped key.
+
+        Returns:
+            Optional[str]: Active agent name if available.
+        """
+        state = self.get_state(state_key)
+        return state.get("current_agent")
+
+    def set_last_status(self, state_key: str, status: Dict[str, Any]) -> None:
+        """
+        Store latest agent status payload for observability.
+
+        Args:
+            state_key (str): User/session scoped key.
+            status (Dict[str, Any]): Status payload.
+        """
+        with self._lock:
+            state = self.get_state(state_key)
+            state["last_status"] = status
 
     def clear_state(self, state_key: str) -> None:
         """

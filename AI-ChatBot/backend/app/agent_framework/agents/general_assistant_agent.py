@@ -46,16 +46,32 @@ class GeneralAssistantAgent(BaseAgent):
         Returns:
             Dict[str, Any]: Response payload.
         """
+        context_block = self.build_context_block(context=context)
+        tools_used = []
+        if context.get("stm_messages") or context.get("ltm_memories"):
+            tools_used.append("memory")
+        if context.get("retrieval_context"):
+            tools_used.append("vector_search")
+
         prompt = (
-            "You are a helpful general assistant. "
-            "Respond clearly and concisely to the user query.\n\n"
-            f"User Query: {query}"
+            "System Role: You are GeneralAgent.\n"
+            "Constraints: Provide concise and accurate responses. If context is missing, "
+            "state assumptions and avoid fabrication.\n\n"
         )
-        response_text = await self.generate_llm_response(prompt)
+        if context_block:
+            prompt += f"{context_block}\n\n"
+        prompt += f"User Query: {query}"
+
+        try:
+            response_text = await self.generate_llm_response(prompt)
+        except Exception:
+            response_text = "I ran into an issue while handling this request. Please try again."
+
         return {
             "agent": self.name,
-            "response": response_text,
+            "response": self.format_agent_output(response_text),
             "metadata": {
                 "type": "general",
+                "tools_used": tools_used,
             },
         }

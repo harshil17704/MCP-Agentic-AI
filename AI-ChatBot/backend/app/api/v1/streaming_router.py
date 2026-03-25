@@ -20,13 +20,14 @@ def stream_conversation(conversation_id : str,  payload: StreamRequest, user : U
         user (User, optional): User Object. Defaults to Depends(get_current_user).
         session (Session, optional): Database Session. Defaults to Depends(get_session).
     """
-    streaming_services = StreamingServices(session, llm_client=resources.llm_client)
+    streaming_services = StreamingServices(session, resources=resources)
 
     generator = streaming_services.stream_response(
         conversation_id=conversation_id,
         user_id=user.id,
         user_input=payload.message,
-        parent_message_id=payload.parent_message_id
+        parent_message_id=payload.parent_message_id,
+        forced_agent=payload.agent_name,
     )
 
     return StreamingResponse(

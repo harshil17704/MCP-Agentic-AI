@@ -57,23 +57,37 @@ class DataAgent(BaseAgent):
         file_path = context.get("file_path")
         file_extension = context.get("file_extension", "")
         parsed_text = context.get("parsed_text", "")
+        context_block = self.build_context_block(context=context)
+        tools_used = []
+        if context.get("stm_messages") or context.get("ltm_memories"):
+            tools_used.append("memory")
+        if context.get("retrieval_context"):
+            tools_used.append("vector_search")
 
         if file_path and file_extension in {"csv", "xlsx"}:
             try:
                 parser = self.parser_registry.get_parser(file_extension)
                 parsed_text = await parser.parse(file_path)
+                tools_used.append("tabular_parser")
             except Exception:
                 logger.exception("Data parsing failed for file=%s", file_path)
                 parsed_text = ""
 
         if parsed_text:
             prompt = (
-                "You are a data analysis assistant. "
-                "Based on the tabular content below, answer the user query clearly.\n\n"
+                "System Role: You are DataAgent.\n"
+                "Constraints: Focus on tabular reasoning, calculations, and clear assumptions.\n\n"
+            )
+            if context_block:
+                prompt += f"{context_block}\n\n"
+            prompt += (
                 f"User Query: {query}\n\n"
                 f"Table Content:\n{parsed_text[:6000]}"
             )
-            response_text = await self.generate_llm_response(prompt)
+            try:
+                response_text = await self.generate_llm_response(prompt)
+            except Exception:
+                response_text = "I could not analyze the tabular content due to an internal error."
         else:
             response_text = (
                 "Please provide a CSV or XLSX file context (`file_path` and `file_extension`) "
@@ -82,10 +96,11 @@ class DataAgent(BaseAgent):
 
         return {
             "agent": self.name,
-            "response": response_text,
+            "response": self.format_agent_output(response_text),
             "metadata": {
                 "type": "data",
                 "file_extension": file_extension or None,
                 "has_data_context": bool(parsed_text),
+                "tools_used": tools_used,
             },
         }
