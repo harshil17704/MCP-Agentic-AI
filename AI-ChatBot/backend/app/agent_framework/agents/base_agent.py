@@ -100,6 +100,58 @@ class BaseAgent(ABC):
             logger.exception("LLM generation failed for agent=%s", self.name)
             return "I encountered an issue while generating the response."
 
+    def build_context_block(self, context: Dict[str, Any]) -> str:
+        """
+        Build optional context section used by specialized agents.
+
+        Args:
+            context (Dict[str, Any]): Runtime context payload.
+
+        Returns:
+            str: Prompt-ready context block.
+        """
+        blocks: List[str] = []
+
+        stm_messages = context.get("stm_messages") or []
+        if stm_messages:
+            stm_lines = []
+            for item in stm_messages:
+                role = getattr(item, "role", None) or item.get("role", "user")
+                content = getattr(item, "content", None) or item.get("content", "")
+                stm_lines.append(f"{str(role).upper()}: {content}")
+            blocks.append("RECENT CONVERSATION:\n" + "\n".join(stm_lines))
+
+        ltm_memories = context.get("ltm_memories") or []
+        if ltm_memories:
+            memory_lines = []
+            for item in ltm_memories:
+                content = getattr(item, "content", None) or item.get("content", "")
+                if content:
+                    memory_lines.append(f"- {content}")
+            if memory_lines:
+                blocks.append("LONG-TERM MEMORY:\n" + "\n".join(memory_lines))
+
+        retrieval_context = context.get("retrieval_context")
+        if retrieval_context:
+            blocks.append(f"RETRIEVED FILE CONTEXT:\n{retrieval_context}")
+
+        return "\n\n".join(blocks).strip()
+
+    def format_agent_output(self, response_text: str) -> str:
+        """
+        Apply lightweight, consistent response formatting.
+
+        Args:
+            response_text (str): Raw response text.
+
+        Returns:
+            str: Formatted response text.
+        """
+        cleaned = (response_text or "").strip()
+        if not cleaned:
+            return "I could not generate a useful response for this request."
+        return cleaned
+
     @abstractmethod
     async def handle(self, query: str, context: Dict[str, Any]) -> Dict[str, Any]:
         """

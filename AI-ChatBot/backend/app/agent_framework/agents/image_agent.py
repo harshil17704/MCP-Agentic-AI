@@ -55,23 +55,38 @@ class ImageAgent(BaseAgent):
         file_path = context.get("file_path")
         file_extension = context.get("file_extension", "")
         parsed_text = context.get("parsed_text", "")
+        context_block = self.build_context_block(context=context)
+        tools_used = []
+        if context.get("stm_messages") or context.get("ltm_memories"):
+            tools_used.append("memory")
+        if context.get("retrieval_context"):
+            tools_used.append("vector_search")
 
         if file_path and file_extension in {"jpg", "jpeg", "png"}:
             try:
                 parser = self.parser_registry.get_parser(file_extension)
                 parsed_text = await parser.parse(file_path)
+                tools_used.append("image_parser")
             except Exception:
                 logger.exception("Image parsing failed for file=%s", file_path)
                 parsed_text = ""
 
         if parsed_text:
             prompt = (
-                "You are an image understanding assistant. "
-                "Use the image description context and answer the user request.\n\n"
+                "System Role: You are ImageAgent.\n"
+                "Constraints: Describe visuals precisely, avoid unsupported assumptions, "
+                "and be explicit when image evidence is insufficient.\n\n"
+            )
+            if context_block:
+                prompt += f"{context_block}\n\n"
+            prompt += (
                 f"User Query: {query}\n\n"
                 f"Image Context:\n{parsed_text[:5000]}"
             )
-            response_text = await self.generate_llm_response(prompt)
+            try:
+                response_text = await self.generate_llm_response(prompt)
+            except Exception:
+                response_text = "I could not process this image request due to an internal error."
         else:
             response_text = (
                 "Please provide image context (`file_path` + `file_extension`) "
@@ -80,10 +95,11 @@ class ImageAgent(BaseAgent):
 
         return {
             "agent": self.name,
-            "response": response_text,
+            "response": self.format_agent_output(response_text),
             "metadata": {
                 "type": "image",
                 "file_extension": file_extension or None,
                 "has_image_context": bool(parsed_text),
+                "tools_used": tools_used,
             },
         }

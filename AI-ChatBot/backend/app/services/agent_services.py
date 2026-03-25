@@ -1,12 +1,22 @@
 import logging
-from typing import Any, Dict
+from typing import Any, Dict, List, Optional, Tuple
 from uuid import UUID
 
 from backend.app.core.config import settings
 from backend.app.core.runtime import AppResources
+from backend.app.repository.chunk_query import ChunkQuery
 from backend.app.repository.file_query import FilesQuery
-from backend.app.schemas.agent import AgentQueryRequest
+from backend.app.schemas.agent import (
+    AgentQueryRequest,
+    AgentStatus,
+    RootAgentDecision,
+)
+from backend.app.services.agent_mention_services import AgentMentionService
 from backend.app.services.base_services import BaseService
+from backend.app.services.memory_retrieval_services import MemoryRetrievalServices
+from backend.app.services.retrieval_services import RetrievalServices
+from backend.app.services.root_agent_services import RootAgentService
+from backend.app.services.stm_services import STMManager
 
 
 logger = logging.getLogger(__name__)
@@ -14,7 +24,7 @@ logger = logging.getLogger(__name__)
 
 class AgentServices(BaseService):
     """
-    Service class for handling agent query orchestration.
+    Service class for handling root selection, agent switching, and execution.
     """
 
     def __init__(self, session, resources: AppResources) -> None:
@@ -28,6 +38,16 @@ class AgentServices(BaseService):
         self.session = session
         self.resources = resources
         self.file_queries = FilesQuery(session)
+        self.root_agent_services = RootAgentService()
+        self.mention_services = AgentMentionService()
+        self.stm_services = STMManager(session)
+        self.memory_retrieval_services = MemoryRetrievalServices(session)
+        self.retrieval_services = RetrievalServices(
+            session=session,
+            chunk_queries=ChunkQuery(session),
+            embedding=resources.embedding,
+            vector_store=resources.vector_store,
+        )
 
     def _build_state_key(self, user_id: UUID, context: Dict[str, Any]) -> str:
         """
@@ -125,13 +145,181 @@ class AgentServices(BaseService):
                 message=f"Unsupported input extension: {file_extension}",
             )
 
+    def _extract_conversation_id(self, context: Dict[str, Any]) -> Optional[UUID]:
+        """
+        Extract conversation ID from context if present and valid.
+
+        Args:
+            context (Dict[str, Any]): Request context.
+
+        Returns:
+            Optional[UUID]: Parsed conversation UUID.
+        """
+        raw_conversation_id = context.get("conversation_id") or context.get("conversationId")
+        if not raw_conversation_id:
+            return None
+
+        try:
+            return UUID(str(raw_conversation_id))
+        except Exception:
+            return None
+
+    def _resolve_forced_agent(self, context: Dict[str, Any]) -> Optional[str]:
+        """
+        Resolve explicitly requested agent from request context, if valid.
+
+        Accepts aliases from frontend such as `code`, `document_agent`, etc.
+        """
+        raw_agent = (context.get("agent_name") or context.get("agent")).strip() if isinstance(context, dict) and (context.get("agent_name") or context.get("agent")) else None
+        if not raw_agent:
+            return None
+
+        mention_resolution = self.mention_services._resolve_mention(raw_agent)
+        candidate = mention_resolution or str(raw_agent).strip().lower()
+        if self.resources.agent_registry.get_agent(candidate):
+            return candidate
+        return None
+
+    def _map_extension_agent(self, context: Dict[str, Any]) -> Optional[str]:
+        """
+        Deterministic file-extension agent selection for upload workflows.
+        """
+        extension = str(context.get("file_extension", "")).lower().lstrip(".")
+        if not extension:
+            return None
+
+        extension_agent_map = {
+            "csv": "data_agent",
+            "xlsx": "data_agent",
+            "pdf": "document_agent",
+            "docx": "document_agent",
+            "txt": "document_agent",
+            "md": "document_agent",
+            "jpg": "image_agent",
+            "jpeg": "image_agent",
+            "png": "image_agent",
+        }
+        mapped = extension_agent_map.get(extension)
+        if mapped and self.resources.agent_registry.get_agent(mapped):
+            return mapped
+        return None
+
+    async def _build_memory_context(
+        self,
+        user_id: UUID,
+        conversation_id: Optional[UUID],
+        query_text: str,
+    ) -> Tuple[Dict[str, Any], List[Dict[str, str]]]:
+        """
+        Build memory context using existing STM and LTM services.
+
+        Args:
+            user_id (UUID): User ID.
+            conversation_id (Optional[UUID]): Conversation ID.
+            query_text (str): User query text.
+
+        Returns:
+            Tuple[Dict[str, Any], List[Dict[str, str]]]: Memory payload and tool errors.
+        """
+        memory_context: Dict[str, Any] = {
+            "stm_messages": [],
+            "ltm_memories": [],
+        }
+        tool_errors: List[Dict[str, str]] = []
+
+        if conversation_id:
+            try:
+                memory_context["stm_messages"] = await self.stm_services.get_stm_messages(
+                    conversation_id=conversation_id,
+                    user_id=user_id,
+                )
+            except Exception as exc:
+                logger.exception("STM retrieval failed for conversation_id=%s", conversation_id)
+                tool_errors.append(
+                    {
+                        "tool": "stm",
+                        "error": str(exc),
+                    }
+                )
+
+        try:
+            ltm_memories = await self.memory_retrieval_services.retrieve_relevant_memories(
+                user_id=user_id,
+                query_text=query_text,
+            )
+            memory_context["ltm_memories"] = (ltm_memories or {}).get("data", []) or []
+        except Exception as exc:
+            logger.exception("LTM retrieval failed for user_id=%s", user_id)
+            tool_errors.append(
+                {
+                    "tool": "ltm",
+                    "error": str(exc),
+                }
+            )
+
+        return memory_context, tool_errors
+
+    async def _build_retrieval_context(
+        self,
+        user_id: UUID,
+        conversation_id: Optional[UUID],
+        query_text: str,
+    ) -> Tuple[Dict[str, Any], List[Dict[str, str]]]:
+        """
+        Build retrieved file context using existing vector retrieval services.
+
+        Args:
+            user_id (UUID): User ID.
+            conversation_id (Optional[UUID]): Conversation ID.
+            query_text (str): User query text.
+
+        Returns:
+            Tuple[Dict[str, Any], List[Dict[str, str]]]: Retrieval payload and tool errors.
+        """
+        payload: Dict[str, Any] = {
+            "retrieval_chunks": [],
+            "retrieval_context": "",
+        }
+        errors: List[Dict[str, str]] = []
+
+        if not conversation_id:
+            return payload, errors
+
+        try:
+            result = await self.retrieval_services.retrieve(
+                query=query_text,
+                user_id=user_id,
+                conversation_id=conversation_id,
+                top_k=5,
+            )
+            chunks = (result or {}).get("data", []) or []
+            payload["retrieval_chunks"] = chunks
+            payload["retrieval_context"] = self.retrieval_services.build_retrieval_context(chunks)
+        except Exception as exc:
+            logger.exception("Vector retrieval failed for conversation_id=%s", conversation_id)
+            errors.append(
+                {
+                    "tool": "vector_search",
+                    "error": str(exc),
+                }
+            )
+
+        return payload, errors
+
     async def query_agent(
         self,
         payload: AgentQueryRequest,
         user_id: UUID,
     ) -> Dict[str, Any]:
         """
-        Route query to best available agent and return response.
+        Route query to selected agent with root-agent decision and mention override.
+
+        Edge cases handled:
+            - Empty query / mention-only query
+            - Invalid/unknown @mentions
+            - Multiple mentions (last valid mention wins)
+            - Memory and retrieval failures with graceful degradation
+            - Agent execution failure with fallback to general agent
 
         Args:
             payload (AgentQueryRequest): User query payload.
@@ -142,33 +330,156 @@ class AgentServices(BaseService):
         """
         self._validate_payload(payload)
 
-        query_text = payload.query.strip()
+        raw_query = payload.query.strip()
         context = self._resolve_file_context(user_id=user_id, context=payload.context)
         context["user_id"] = str(user_id)
 
         state_key = self._build_state_key(user_id=user_id, context=context)
-        self.resources.agent_state_manager.merge_context(state_key, context)
+        previous_context = self.resources.agent_state_manager.get_context(state_key)
+        merged_context = dict(previous_context)
+        merged_context.update(context)
 
+        mention_result = self.mention_services.parse(raw_query)
+        query_text = mention_result.cleaned_query.strip() if mention_result.cleaned_query else raw_query
+        if not query_text:
+            self.bad_request(message="Query cannot be empty after removing @mentions.")
+
+        forced_agent = self._resolve_forced_agent(merged_context)
+        if forced_agent:
+            decision = RootAgentDecision(
+                agent=forced_agent,
+                confidence=1.0,
+                reasoning="Agent forced by frontend selection.",
+                use_memory=True,
+                use_files=bool(str(merged_context.get("file_extension", "")).strip()),
+            )
+        elif mention_result.selected_agent:
+            decision = RootAgentDecision(
+                agent=mention_result.selected_agent,
+                confidence=1.0,
+                reasoning="Agent overridden by @mention.",
+                use_memory=True,
+                use_files=bool(
+                    str(merged_context.get("file_extension", "")).strip()
+                ),
+            )
+        else:
+            extension_agent = self._map_extension_agent(merged_context)
+            if extension_agent:
+                decision = RootAgentDecision(
+                    agent=extension_agent,
+                    confidence=0.95,
+                    reasoning="Agent selected by file extension.",
+                    use_memory=True,
+                    use_files=True,
+                )
+            else:
+                try:
+                    decision = self.root_agent_services.decide(
+                        query=query_text,
+                        context=merged_context,
+                    )
+                except ValueError as exc:
+                    self.bad_request(message=str(exc))
+
+        selected_agent = decision.agent
+        steps: List[str] = ["agent_selected"]
+        tool_errors: List[Dict[str, str]] = []
+        tool_called = False
+
+        merged_context["agent_name"] = selected_agent
+        merged_context["root_decision"] = decision.model_dump()
+        merged_context["mention_result"] = mention_result.model_dump()
+        merged_context["query_without_mentions"] = query_text
+
+        conversation_id = self._extract_conversation_id(merged_context)
+
+        if decision.use_memory:
+            memory_payload, memory_errors = await self._build_memory_context(
+                user_id=user_id,
+                conversation_id=conversation_id,
+                query_text=query_text,
+            )
+            merged_context.update(memory_payload)
+            tool_errors.extend(memory_errors)
+            tool_called = True
+
+        if decision.use_files:
+            retrieval_payload, retrieval_errors = await self._build_retrieval_context(
+                user_id=user_id,
+                conversation_id=conversation_id,
+                query_text=query_text,
+            )
+            merged_context.update(retrieval_payload)
+            tool_errors.extend(retrieval_errors)
+            tool_called = tool_called or bool(
+                retrieval_payload.get("retrieval_context") or retrieval_errors
+            )
+
+        steps.append("tool_called")
+
+        fallback_used = False
+        execution_failed = False
         try:
             result = await self.resources.agent_router.route(
                 query=query_text,
-                context=context,
+                context=merged_context,
             )
-        except Exception:
+        except Exception as exc:
             logger.exception("Agent routing failed for user_id=%s", user_id)
-            self.internal_server_error(message="Failed to process agent query.")
+            tool_errors.append(
+                {
+                    "tool": "agent_execution",
+                    "error": str(exc),
+                }
+            )
+            fallback_used = True
+            execution_failed = True
 
-        selected_agent = result.get("agent", "general_assistant")
+            fallback_agent = self.resources.agent_registry.get_agent("general_assistant")
+            if not fallback_agent:
+                self.internal_server_error(message="Failed to process agent query.")
+
+            result = await fallback_agent.handle(query=query_text, context=merged_context)
+            selected_agent = "general_assistant"
+
+        steps.append("response_generated")
+
         response_text = result.get("response", "")
         metadata = result.get("metadata", {})
+        metadata.update(
+            {
+                "root_decision": decision.model_dump(),
+                "mention": mention_result.model_dump(),
+                "tool_errors": tool_errors,
+                "tool_called": tool_called,
+                "fallback_used": fallback_used,
+            }
+        )
+        if mention_result.invalid_mentions:
+            metadata["mention_suggestions"] = mention_result.suggestions
 
+        status_payload = AgentStatus(
+            active_agent=selected_agent,
+            status="failed" if execution_failed else "completed",
+            steps=steps,
+        )
+
+        self.resources.agent_state_manager.merge_context(state_key, merged_context)
         self.resources.agent_state_manager.set_current_agent(state_key, selected_agent)
+        self.resources.agent_state_manager.set_last_status(
+            state_key,
+            status_payload.model_dump(),
+        )
         self.resources.agent_state_manager.append_interaction(
             state_key=state_key,
             query=query_text,
             response=response_text,
             agent_name=selected_agent,
-            metadata=metadata,
+            metadata={
+                **metadata,
+                "agent_status": status_payload.model_dump(),
+            },
         )
 
         return self.ok(
@@ -177,5 +488,6 @@ class AgentServices(BaseService):
                 "agent": selected_agent,
                 "response": response_text,
                 "metadata": metadata,
+                "agent_status": status_payload.model_dump(),
             },
         )

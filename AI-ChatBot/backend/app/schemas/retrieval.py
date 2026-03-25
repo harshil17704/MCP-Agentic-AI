@@ -12,3 +12,4 @@ class RetrievalRequest(SQLModel):
 class StreamRequest(SQLModel):
     message: str
     parent_message_id: Optional[str] = None
+    agent_name: Optional[str] = None
