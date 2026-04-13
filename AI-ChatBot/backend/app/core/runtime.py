@@ -6,6 +6,11 @@ from backend.app.agent_framework.bootstrap import build_agent_system
 from backend.app.agent_framework.registry.agent_registry import AgentRegistry
 from backend.app.agent_framework.router.agent_router import AgentRouter
 from backend.app.agent_framework.state.agent_state_manager import AgentStateManager
+from backend.app.agent_framework.tools.mcp_client import MCPClient
+from backend.app.agent_framework.tools.result_processor import ToolResultProcessor
+from backend.app.agent_framework.tools.tool_executor import ToolExecutionEngine
+from backend.app.agent_framework.tools.tool_registry import ToolRegistry
+from backend.app.agent_framework.tools.tool_selector import ToolSelectionEngine
 from backend.app.core.embeddings.sentence_transformer_embedding import (
     SentenceTransformerEmbedding,
 )
@@ -24,6 +29,11 @@ class AppResources:
     agent_registry: AgentRegistry
     agent_router: AgentRouter
     agent_state_manager: AgentStateManager
+    tool_registry: ToolRegistry
+    mcp_client: MCPClient
+    tool_selector: ToolSelectionEngine
+    tool_executor: ToolExecutionEngine
+    tool_result_processor: ToolResultProcessor
 
     @classmethod
     def load(cls) -> "AppResources":
@@ -46,6 +56,11 @@ class AppResources:
             agent_registry=agent_system.registry,
             agent_router=agent_system.router,
             agent_state_manager=agent_system.state_manager,
+            tool_registry=agent_system.tooling.registry,
+            mcp_client=agent_system.tooling.mcp_client,
+            tool_selector=agent_system.tooling.selector,
+            tool_executor=agent_system.tooling.executor,
+            tool_result_processor=agent_system.tooling.result_processor,
         )
 
 

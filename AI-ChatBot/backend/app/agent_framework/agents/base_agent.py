@@ -1,7 +1,11 @@
 import logging
 from abc import ABC, abstractmethod
+from time import perf_counter
 from typing import Any, Dict, List, Optional
 
+from backend.app.agent_framework.tools.result_processor import ToolResultProcessor
+from backend.app.agent_framework.tools.tool_executor import ToolExecutionEngine
+from backend.app.agent_framework.tools.tool_selector import ToolSelectionEngine
 from backend.app.core.llm.gemini_client import GeminiClient
 
 
@@ -25,6 +29,9 @@ class BaseAgent(ABC):
         description: str,
         supported_tasks: Optional[List[str]] = None,
         llm_client: Optional[GeminiClient] = None,
+        tool_selector: Optional[ToolSelectionEngine] = None,
+        tool_executor: Optional[ToolExecutionEngine] = None,
+        tool_result_processor: Optional[ToolResultProcessor] = None,
     ) -> None:
         """
         Initialize a base agent.
@@ -39,6 +46,9 @@ class BaseAgent(ABC):
         self.description = description
         self.supported_tasks = supported_tasks or []
         self.llm_client = llm_client
+        self.tool_selector = tool_selector
+        self.tool_executor = tool_executor
+        self.tool_result_processor = tool_result_processor
 
     def can_handle(self, query: str) -> bool:
         """
@@ -151,6 +161,83 @@ class BaseAgent(ABC):
         if not cleaned:
             return "I could not generate a useful response for this request."
         return cleaned
+
+    async def run_tool_pipeline(self, query: str, context: Dict[str, Any]) -> Dict[str, Any]:
+        """
+        Run MCP tool selection + execution pipeline for this agent.
+
+        Args:
+            query (str): User query.
+            context (Dict[str, Any]): Runtime context.
+
+        Returns:
+            Dict[str, Any]: Tooling execution payload for prompt/metadata.
+        """
+        if not self.tool_selector or not self.tool_executor or not self.tool_result_processor:
+            return {
+                "tool_called": False,
+                "tool_context_block": "",
+                "tooling_metadata": {
+                    "enabled": False,
+                    "reason": "tooling_not_configured",
+                },
+            }
+
+        start = perf_counter()
+        try:
+            plan = await self.tool_selector.select(
+                agent_name=self.name,
+                query=query,
+                context=context,
+            )
+            if not plan.tools:
+                return {
+                    "tool_called": False,
+                    "tool_context_block": "",
+                    "tooling_metadata": {
+                        "enabled": True,
+                        "selected_tools": [],
+                        "selection_source": plan.source,
+                        "reasoning": plan.reasoning,
+                    },
+                }
+
+            execution = await self.tool_executor.execute(
+                agent_name=self.name,
+                query=query,
+                context=context,
+                plan=plan,
+            )
+            processed = self.tool_result_processor.process(execution)
+
+            duration_ms = round((perf_counter() - start) * 1000, 2)
+            logger.warning(
+                "MCP tooling completed agent=%s tools=%s execution_type=%s duration_ms=%s",
+                self.name,
+                plan.tools,
+                plan.execution_type,
+                duration_ms,
+            )
+
+            metadata = dict(processed.metadata)
+            metadata["enabled"] = True
+            metadata["duration_ms"] = duration_ms
+
+            return {
+                "tool_called": bool(plan.tools),
+                "tool_context_block": processed.merged_text,
+                "tooling_metadata": metadata,
+            }
+        except Exception as exc:
+            logger.exception("MCP tooling failed for agent=%s", self.name)
+            return {
+                "tool_called": False,
+                "tool_context_block": "",
+                "tooling_metadata": {
+                    "enabled": True,
+                    "error": str(exc),
+                },
+            }
 
     @abstractmethod
     async def handle(self, query: str, context: Dict[str, Any]) -> Dict[str, Any]:
