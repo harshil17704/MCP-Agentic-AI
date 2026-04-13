@@ -1,4 +1,5 @@
 import logging
+from time import perf_counter
 from typing import Any, Dict, List, Optional, Tuple
 from uuid import UUID
 
@@ -67,6 +68,24 @@ class AgentServices(BaseService):
             or "default"
         )
         return f"{user_id}:{session_id}"
+
+    def _sanitize_for_log(self, value: Any, max_len: int = 300) -> Any:
+        """
+        Sanitize log payloads to keep observability safe and compact.
+        """
+        if isinstance(value, str):
+            cleaned = value.strip()
+            if len(cleaned) <= max_len:
+                return cleaned
+            return cleaned[:max_len] + "..."
+        if isinstance(value, list):
+            return value[:8]
+        if isinstance(value, dict):
+            sanitized: Dict[str, Any] = {}
+            for key, item in value.items():
+                sanitized[key] = self._sanitize_for_log(item, max_len=max_len)
+            return sanitized
+        return value
 
     def _resolve_file_context(self, user_id: UUID, context: Dict[str, Any]) -> Dict[str, Any]:
         """
@@ -218,6 +237,7 @@ class AgentServices(BaseService):
             conversation_id (Optional[UUID]): Conversation ID.
             query_text (str): User query text.
 
+Also, I had messaged @Navin Panchal regarding demo API related updates and he told me that “Currently there is no such updates” and told me that he will let me know if there any other python backend related task.
         Returns:
             Tuple[Dict[str, Any], List[Dict[str, str]]]: Memory payload and tool errors.
         """
@@ -329,6 +349,7 @@ class AgentServices(BaseService):
             Dict[str, Any]: Standard API response.
         """
         self._validate_payload(payload)
+        started_at = perf_counter()
 
         raw_query = payload.query.strip()
         context = self._resolve_file_context(user_id=user_id, context=payload.context)
@@ -383,6 +404,13 @@ class AgentServices(BaseService):
                     self.bad_request(message=str(exc))
 
         selected_agent = decision.agent
+        logger.warning(
+            "Agent orchestration selected user_id=%s agent=%s reasoning=%s confidence=%.2f",
+            user_id,
+            selected_agent,
+            decision.reasoning,
+            decision.confidence,
+        )
         steps: List[str] = ["agent_selected"]
         tool_errors: List[Dict[str, str]] = []
         tool_called = False
@@ -480,6 +508,18 @@ class AgentServices(BaseService):
                 **metadata,
                 "agent_status": status_payload.model_dump(),
             },
+        )
+
+        elapsed_ms = round((perf_counter() - started_at) * 1000, 2)
+        tooling_metadata = metadata.get("tooling", {}) if isinstance(metadata, dict) else {}
+        logger.warning(
+            "Agent execution complete user_id=%s agent=%s tools=%s execution_type=%s elapsed_ms=%s fallback_used=%s",
+            user_id,
+            selected_agent,
+            self._sanitize_for_log(tooling_metadata.get("selected_tools", [])),
+            tooling_metadata.get("execution_type"),
+            elapsed_ms,
+            fallback_used,
         )
 
         return self.ok(

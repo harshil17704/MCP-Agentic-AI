@@ -1,6 +1,9 @@
 from typing import Any, Dict
 
 from backend.app.agent_framework.agents.base_agent import BaseAgent
+from backend.app.agent_framework.tools.result_processor import ToolResultProcessor
+from backend.app.agent_framework.tools.tool_executor import ToolExecutionEngine
+from backend.app.agent_framework.tools.tool_selector import ToolSelectionEngine
 from backend.app.core.llm.gemini_client import GeminiClient
 
 
@@ -9,7 +12,13 @@ class CodeAgent(BaseAgent):
     Agent for code generation, explanation, and debugging.
     """
 
-    def __init__(self, llm_client: GeminiClient | None = None) -> None:
+    def __init__(
+        self,
+        llm_client: GeminiClient | None = None,
+        tool_selector: ToolSelectionEngine | None = None,
+        tool_executor: ToolExecutionEngine | None = None,
+        tool_result_processor: ToolResultProcessor | None = None,
+    ) -> None:
         """
         Initialize Code agent.
 
@@ -34,6 +43,9 @@ class CodeAgent(BaseAgent):
                 "refactor",
             ],
             llm_client=llm_client,
+            tool_selector=tool_selector,
+            tool_executor=tool_executor,
+            tool_result_processor=tool_result_processor,
         )
 
     async def handle(self, query: str, context: Dict[str, Any]) -> Dict[str, Any]:
@@ -56,6 +68,11 @@ class CodeAgent(BaseAgent):
             tools_used.append("vector_search")
         if context.get("parsed_text"):
             tools_used.append("file_parser")
+        tooling = await self.run_tool_pipeline(query=query, context=context)
+        tool_context_block = tooling.get("tool_context_block", "")
+        for item in tooling.get("tooling_metadata", {}).get("selected_tools", []):
+            if item not in tools_used:
+                tools_used.append(item)
 
         prompt = (
             "System Role: You are CodeAgent.\n"
@@ -65,6 +82,8 @@ class CodeAgent(BaseAgent):
         )
         if context_block:
             prompt += f"{context_block}\n\n"
+        if tool_context_block:
+            prompt += f"{tool_context_block}\n\n"
         prompt += f"User Query: {query}"
 
         try:
@@ -82,5 +101,6 @@ class CodeAgent(BaseAgent):
                 "type": "code",
                 "language": language,
                 "tools_used": tools_used,
+                "tooling": tooling.get("tooling_metadata", {}),
             },
         }

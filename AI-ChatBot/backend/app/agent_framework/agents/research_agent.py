@@ -4,6 +4,9 @@ from typing import Any, Dict, List, Optional, Tuple
 import httpx
 
 from backend.app.agent_framework.agents.base_agent import BaseAgent
+from backend.app.agent_framework.tools.result_processor import ToolResultProcessor
+from backend.app.agent_framework.tools.tool_executor import ToolExecutionEngine
+from backend.app.agent_framework.tools.tool_selector import ToolSelectionEngine
 from backend.app.core.config import settings
 from backend.app.core.llm.gemini_client import GeminiClient
 
@@ -16,7 +19,13 @@ class ResearchAgent(BaseAgent):
     Agent for web-research oriented requests.
     """
 
-    def __init__(self, llm_client: GeminiClient | None = None) -> None:
+    def __init__(
+        self,
+        llm_client: GeminiClient | None = None,
+        tool_selector: ToolSelectionEngine | None = None,
+        tool_executor: ToolExecutionEngine | None = None,
+        tool_result_processor: ToolResultProcessor | None = None,
+    ) -> None:
         """
         Initialize Research agent.
 
@@ -36,6 +45,9 @@ class ResearchAgent(BaseAgent):
                 "web",
             ],
             llm_client=llm_client,
+            tool_selector=tool_selector,
+            tool_executor=tool_executor,
+            tool_result_processor=tool_result_processor,
         )
 
     async def _search_tavily(
@@ -181,14 +193,40 @@ class ResearchAgent(BaseAgent):
         tools_used = []
         if context.get("stm_messages") or context.get("ltm_memories"):
             tools_used.append("memory")
+        tooling = await self.run_tool_pipeline(query=query, context=context)
+        tool_context_block = tooling.get("tool_context_block", "")
+        selected_tools = tooling.get("tooling_metadata", {}).get("selected_tools", [])
+        for item in selected_tools:
+            if item not in tools_used:
+                tools_used.append(item)
+        tool_results = tooling.get("tooling_metadata", {}).get("tool_results", [])
+        tool_web_results = None
+        if isinstance(tool_results, list):
+            for item in tool_results:
+                if (
+                    isinstance(item, dict)
+                    and item.get("tool") == "web_search"
+                    and item.get("success")
+                ):
+                    output = item.get("output", {})
+                    if isinstance(output, dict) and isinstance(output.get("results"), list):
+                        tool_web_results = output.get("results")
+                        break
+
         if supplied_results is not None:
             tools_used.append("web_results_context")
+        elif tool_web_results is not None:
+            tools_used.append("tool_web_search")
         else:
             tools_used.append("tavily_search")
         if isinstance(supplied_results, list):
             results = supplied_results
             search_error = None
             print(f"[ResearchAgent] Using supplied web_results count={len(results)}")
+        elif isinstance(tool_web_results, list):
+            results = tool_web_results
+            search_error = None
+            print(f"[ResearchAgent] Using MCP tool web_search results count={len(results)}")
         else:
             results, search_error = await self._search_web(query=query)
             print(
@@ -209,6 +247,8 @@ class ResearchAgent(BaseAgent):
             )
             if context_block:
                 prompt += f"{context_block}\n\n"
+            if tool_context_block:
+                prompt += f"{tool_context_block}\n\n"
             prompt += (
                 f"User Query: {query}\n\n"
                 f"Snippets:\n{snippets}"
@@ -242,5 +282,6 @@ class ResearchAgent(BaseAgent):
                 "sources": [item.get("url", "") for item in results if item.get("url")],
                 "search_error": search_error,
                 "tools_used": tools_used,
+                "tooling": tooling.get("tooling_metadata", {}),
             },
         }
