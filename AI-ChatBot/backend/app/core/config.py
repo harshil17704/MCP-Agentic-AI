@@ -91,6 +91,12 @@ class Settings:
     GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
     TAVILY_API_KEY = os.getenv("TAVILY_API_KEY")
     TAVILY_SEARCH_DEPTH = os.getenv("TAVILY_SEARCH_DEPTH", "basic")
+    MCP_TOOL_REGISTRY_CONFIG_PATH = os.getenv("MCP_TOOL_REGISTRY_CONFIG_PATH")
+    MCP_TOOL_TIMEOUT_SECONDS = float(os.getenv("MCP_TOOL_TIMEOUT_SECONDS", "12"))
+    MCP_TOOL_MAX_RETRIES = int(os.getenv("MCP_TOOL_MAX_RETRIES", "2"))
+    MCP_MAX_TOOL_CALLS = int(os.getenv("MCP_MAX_TOOL_CALLS", "6"))
+    MCP_MAX_CHAIN_DEPTH = int(os.getenv("MCP_MAX_CHAIN_DEPTH", "6"))
+    MCP_MAX_TOOL_PAYLOAD_CHARS = int(os.getenv("MCP_MAX_TOOL_PAYLOAD_CHARS", "12000"))
 
     # Ollama
     # OLLAMA_BASE_URL = os.getenv("OLLAMA_BASE_URL", "http://localhost:11434")

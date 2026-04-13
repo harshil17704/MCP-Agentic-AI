@@ -1,0 +1,304 @@
+{
+  "tools": [
+    {
+      "name": "web_search",
+      "description": "Search the web using Tavily and return ranked snippets.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "query": {"type": "string"},
+          "search_query": {"type": "string"},
+          "max_results": {"type": "integer", "minimum": 1, "maximum": 10}
+        },
+        "additionalProperties": true
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "results": {"type": "array"},
+          "count": {"type": "integer"}
+        },
+        "required": ["results", "count"],
+        "additionalProperties": true
+      },
+      "supported_agents": ["research_agent"],
+      "tags": ["search", "web", "research"],
+      "transport": "internal",
+      "parallel_safe": true
+    },
+    {
+      "name": "scraper",
+      "description": "Fetch and parse webpage content from a URL.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "url": {"type": "string"},
+          "query": {"type": "string"},
+          "previous_output": {"type": "object"}
+        },
+        "additionalProperties": true
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "url": {"type": "string"},
+          "title": {"type": "string"},
+          "text": {"type": "string"}
+        },
+        "required": ["url", "title", "text"],
+        "additionalProperties": true
+      },
+      "supported_agents": ["research_agent"],
+      "tags": ["web", "content", "scrape"],
+      "transport": "internal",
+      "parallel_safe": true
+    },
+    {
+      "name": "summarizer",
+      "description": "Summarize provided text or previous tool output.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "text": {"type": "string"},
+          "content": {"type": "string"},
+          "query": {"type": "string"}
+        },
+        "additionalProperties": true
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "summary": {"type": "string"}
+        },
+        "required": ["summary"],
+        "additionalProperties": true
+      },
+      "supported_agents": ["research_agent", "general_assistant"],
+      "tags": ["summary", "compression"],
+      "transport": "internal",
+      "parallel_safe": true
+    },
+    {
+      "name": "code_executor",
+      "description": "Execute Python code safely with timeout and capture stdout/stderr.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "code": {"type": "string"},
+          "query": {"type": "string"},
+          "language": {"type": "string"}
+        },
+        "additionalProperties": true
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "return_code": {"type": "integer"},
+          "stdout": {"type": "string"},
+          "stderr": {"type": "string"}
+        },
+        "required": ["return_code", "stdout", "stderr"],
+        "additionalProperties": true
+      },
+      "supported_agents": ["code_agent"],
+      "tags": ["code", "execution"],
+      "transport": "internal",
+      "parallel_safe": false
+    },
+    {
+      "name": "linter",
+      "description": "Run syntax and compile checks for Python code.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "code": {"type": "string"},
+          "query": {"type": "string"}
+        },
+        "additionalProperties": true
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "is_clean": {"type": "boolean"},
+          "issues": {"type": "array"}
+        },
+        "required": ["is_clean", "issues"],
+        "additionalProperties": true
+      },
+      "supported_agents": ["code_agent"],
+      "tags": ["code", "lint", "quality"],
+      "transport": "internal",
+      "parallel_safe": true
+    },
+    {
+      "name": "csv_parser",
+      "description": "Parse CSV/XLSX data and return preview + schema.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "file_path": {"type": "string"},
+          "csv_text": {"type": "string"}
+        },
+        "additionalProperties": true
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "columns": {"type": "array"},
+          "row_count": {"type": "integer"},
+          "preview": {"type": "array"}
+        },
+        "required": ["columns", "row_count", "preview"],
+        "additionalProperties": true
+      },
+      "supported_agents": ["data_agent"],
+      "tags": ["data", "tabular", "parser"],
+      "transport": "internal",
+      "parallel_safe": true
+    },
+    {
+      "name": "dataframe_query",
+      "description": "Execute dataframe-level query operations on tabular data.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "file_path": {"type": "string"},
+          "csv_text": {"type": "string"},
+          "query_expression": {"type": "string"},
+          "query": {"type": "string"}
+        },
+        "additionalProperties": true
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "query_result": {"type": "array"}
+        },
+        "required": ["query_result"],
+        "additionalProperties": true
+      },
+      "supported_agents": ["data_agent"],
+      "tags": ["data", "analysis", "query"],
+      "transport": "internal",
+      "parallel_safe": false
+    },
+    {
+      "name": "pdf_parser",
+      "description": "Extract text from PDF files.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "file_path": {"type": "string"}
+        },
+        "additionalProperties": true
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "text": {"type": "string"}
+        },
+        "required": ["text"],
+        "additionalProperties": true
+      },
+      "supported_agents": ["document_agent"],
+      "tags": ["document", "pdf", "parser"],
+      "transport": "internal",
+      "parallel_safe": true
+    },
+    {
+      "name": "semantic_search",
+      "description": "Retrieve the most relevant chunks from vector retrieval context.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "query": {"type": "string"},
+          "chunks": {"type": "array"}
+        },
+        "additionalProperties": true
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "matches": {"type": "array"},
+          "count": {"type": "integer"}
+        },
+        "required": ["matches", "count"],
+        "additionalProperties": true
+      },
+      "supported_agents": ["document_agent"],
+      "tags": ["retrieval", "semantic", "vector"],
+      "transport": "internal",
+      "parallel_safe": true
+    },
+    {
+      "name": "ocr",
+      "description": "Extract text from image files using OCR.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "file_path": {"type": "string"}
+        },
+        "additionalProperties": true
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "raw_text": {"type": "string"}
+        },
+        "required": ["raw_text"],
+        "additionalProperties": true
+      },
+      "supported_agents": ["image_agent"],
+      "tags": ["image", "ocr", "text"],
+      "transport": "internal",
+      "parallel_safe": true
+    },
+    {
+      "name": "caption_generator",
+      "description": "Generate contextual caption/description for an image.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "file_path": {"type": "string"}
+        },
+        "additionalProperties": true
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "caption": {"type": "string"}
+        },
+        "required": ["caption"],
+        "additionalProperties": true
+      },
+      "supported_agents": ["image_agent"],
+      "tags": ["image", "caption", "vision"],
+      "transport": "internal",
+      "parallel_safe": true
+    },
+    {
+      "name": "memory_lookup",
+      "description": "Retrieve relevant conversation memories from STM/LTM context.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "query": {"type": "string"}
+        },
+        "additionalProperties": true
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "matches": {"type": "array"},
+          "count": {"type": "integer"}
+        },
+        "required": ["matches", "count"],
+        "additionalProperties": true
+      },
+      "supported_agents": ["general_assistant"],
+      "tags": ["memory", "context"],
+      "transport": "internal",
+      "parallel_safe": true
+    }
+  ]
+}
